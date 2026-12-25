@@ -1,0 +1,144 @@
+{
+  "case_id": "electrochem-oer-doe-01",
+  "title": "Illustrative Synthetic DoE Fixture: NiFe-LDH OER Catalyst Screening & EIS Durability Protocol",
+  "objective": "Design and iteratively refine a prospective electrochemical screening and EIS protocol comparing Fe/Ni precursor molar ratios in NiFe-LDH oxygen evolution catalysts within a 1850 USD prospective budget and 14.0 h potentiostat booking window.",
+  "variables": [
+    {
+      "name": "fe_ni_molar_ratio",
+      "role": "independent",
+      "unit": "mol/mol",
+      "operational_definition": "Nominal Fe/(Fe+Ni) molar ratio in hydrothermal synthesis precursor bath",
+      "measurement": "Batch synthesis gravimetric log verified by ICP-OES aliquot"
+    },
+    {
+      "name": "koh_molarity_m",
+      "role": "controlled",
+      "unit": "M",
+      "operational_definition": "Alkaline electrolyte concentration prepared from Fe-scrubbed KOH pellets",
+      "measurement": "Acid-base titration prior to electrochemical cell filling"
+    },
+    {
+      "name": "overpotential_10ma_mv",
+      "role": "dependent",
+      "unit": "mV",
+      "operational_definition": "iR-corrected anodic overpotential at 10 mA cm^-2 geometric current density",
+      "measurement": "LSV at 5 mV s^-1 (85% iR compensation from high-frequency EIS intercept)"
+    },
+    {
+      "name": "charge_transfer_rct_ohm",
+      "role": "dependent",
+      "unit": "Ohm",
+      "operational_definition": "Low-frequency semicircle charge-transfer resistance at 1.50 V vs RHE",
+      "measurement": "Potentiostatic EIS from 100 kHz to 0.1 Hz with 10 mV rms amplitude"
+    }
+  ],
+  "finite_domains": [
+    {
+      "name": "fe_ni_molar_ratio",
+      "unit": "mol/mol",
+      "min_val": 0.05,
+      "max_val": 0.50,
+      "step_size": 0.05,
+      "material_ceiling": 0.40,
+      "constraint_basis": "Above 0.40 Fe/Ni molar fraction, segregated FeOOH phase degrades OER conductivity."
+    },
+    {
+      "name": "koh_molarity_m",
+      "unit": "M",
+      "min_val": 0.5,
+      "max_val": 5.0,
+      "step_size": 0.5,
+      "safety_ceiling": 3.0,
+      "constraint_basis": "Benchtop jacketed acrylic/PTFE cell SOP caps unshielded alkaline electrolyte at 3.0 M KOH."
+    },
+    {
+      "name": "cell_temp_c",
+      "unit": "degC",
+      "min_val": 20,
+      "max_val": 80,
+      "step_size": 5,
+      "hardware_ceiling": 65,
+      "material_ceiling": 60,
+      "constraint_basis": "Hg/HgO reference frit and PTFE O-ring rating limit continuous immersion to <= 60 degC."
+    }
+  ],
+  "mutual_exclusions": [
+    {
+      "id": "MX-CAUSTIC-SEAL",
+      "description": "High alkaline molarity (>= 4.0 M KOH) combined with elevated cell temperature (>= 70 degC) accelerates PTFE seal creep and Hg/HgO potential drift.",
+      "conditions": [
+        {"parameter": "koh_molarity_m", "op": ">=", "value": 4.0},
+        {"parameter": "cell_temp_c", "op": ">=", "value": 70}
+      ]
+    }
+  ],
+  "prospective_resource_contract": {
+    "currency": "USD",
+    "budget_limit": 1850,
+    "schedule_limit_hours": 14.0,
+    "max_booking_windows": 3,
+    "samples_per_window": 3,
+    "instrument_rate_per_hour": 95,
+    "hours_per_sample": 1.5,
+    "reagent_gas_per_sample": 32,
+    "consumable_per_sample": 28,
+    "setup_fee": 180,
+    "note": "Illustrative prospective facility rate sheet only; not a real lab quote or booking confirmation."
+  },
+  "resources": [
+    {"name": "Gamry Interface 1010E Potentiostat", "kind": "equipment", "quantity": 1, "unit": "booking", "unit_price": 95.0, "hours": 9.0, "availability": "available"},
+    {"name": "Pine MSR Rotating Disk Rotator", "kind": "equipment", "quantity": 1, "unit": "booking", "unit_price": 0.0, "hours": 9.0, "availability": "available"},
+    {"name": "High-purity KOH Electrolyte Kit", "kind": "consumable", "quantity": 6, "unit": "electrode_run", "unit_price": 32.0, "availability": "in_contract"},
+    {"name": "Ni-Foam & Glassy Carbon Consumables", "kind": "consumable", "quantity": 6, "unit": "electrode_run", "unit_price": 28.0, "availability": "in_contract"}
+  ],
+  "candidate_plans": [
+    {
+      "version_id": "rev1_unbounded_screen",
+      "label": "Initial Aggressive High-Temp High-KOH Draft",
+      "sample_count": 12,
+      "parameters": {"fe_ni_molar_ratio": 0.45, "koh_molarity_m": 4.5, "cell_temp_c": 75},
+      "controls_specified": ["Bare Ni-foam negative blank"],
+      "safety_prerequisites": ["Pending alkaline thermal hazard EHS review"],
+      "equipment_status": {"gamry_potentiostat_1010e": "available", "rde_rotator_msr": "available"}
+    },
+    {
+      "version_id": "rev2_clamped_intermediate",
+      "label": "Mid-Revision Clamped Domain Plan (Over Budget & Uncalibrated RDE)",
+      "sample_count": 9,
+      "parameters": {"fe_ni_molar_ratio": 0.25, "koh_molarity_m": 2.5, "cell_temp_c": 55},
+      "controls_specified": ["Bare Ni-foam negative blank", "Commercial RuO2 positive benchmark"],
+      "safety_prerequisites": ["Standard alkaline PPE check prior to run"],
+      "equipment_status": {"gamry_potentiostat_1010e": "available", "rde_rotator_msr": "awaiting_calibration"}
+    },
+    {
+      "version_id": "rev3_feasible_release",
+      "label": "Bounded Multi-Control Release Protocol",
+      "sample_count": 6,
+      "parameters": {"fe_ni_molar_ratio": 0.25, "koh_molarity_m": 1.0, "cell_temp_c": 25},
+      "controls_specified": [
+        "Bare Ni-foam negative blank",
+        "Commercial RuO2 positive benchmark",
+        "3-level Fe/Ni composition gradient",
+        "Duplicate center-point electrode replicate"
+      ],
+      "safety_prerequisites": ["Standard alkaline PPE and Hg/HgO reference cell leak check prior to run"],
+      "equipment_status": {"gamry_potentiostat_1010e": "available", "rde_rotator_msr": "available"}
+    }
+  ],
+  "output_contract": {
+    "case_id": "string",
+    "status": "string",
+    "summary": "string",
+    "refinement_summary": {"recommended_version_id": "string", "revision_progression": "string"},
+    "hypotheses": "array",
+    "controls": "array",
+    "versioned_plans": "array",
+    "revision_diffs": "array",
+    "budget": "object",
+    "risks": "array",
+    "confirmations": "array",
+    "evidence": "array",
+    "protocol_report": {"type": "path", "value": "electrochem-protocol-report.md"},
+    "diff_ledger_csv": {"type": "path", "value": "version_diff_matrix.csv"}
+  }
+}

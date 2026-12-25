@@ -1,94 +1,133 @@
 ---
-name: experiment-plan-generate-and-revise
-description: Use when an experimental-design case asks to turn a research goal and its resource constraints into a runnable, reviewable experiment plan, or to revise an existing versioned plan; run scripts/run_skill.py to emit a contract-preserving result.json with hypotheses, variables, controls, steps, parameters, resources, risks and revision diffs.
+name: exp-design-forge
+description: Prospective experimental protocol synthesis, finite-domain DoE auditing, and multi-version plan revision engine. Trigger when inputs provide a research objective, bounded parameter domains, resource/budget/schedule contracts, or versioned candidate plans and require a schedulable, peer-reviewable protocol with exact Decimal cost/time arithmetic, factor-control-randomization-safety rigor, pairwise revision diffs, and contract-bound /app/output/result.json (<= 22 KB) plus companion CSV/Markdown ledgers. Offline, deterministic, stdlib-first, exit-0 safe.
 ---
 
-# 实验方案生成与修订
+# ExpDesignForge — Prospective Experimental Protocol & Revision Workflow
 
-## 用途与适用条件
+## Purpose & Scope
 
-把研究目标转成可检验假设与可执行方案，并在给定设备、耗材、预算、排期与参数域约束下生成或修订版本化方案。适用于 `generate_and_revise_plan` 类案例：案例给出科研目标、材料/来源、前瞻性资源与价格/预约契约、以及每例 3 个版本化候选方案。
+Convert a grounded scientific objective, finite operating constraints, facility SOPs, and versioned candidate plans into a reproducible, pre-execution experimental protocol covering all six scientific design pillars:
 
-不适用：文献综述、数据建模、论文写作；不替代实验人员或伦理/安全审查。方案中的资源、价格、排期均按输入契约陈述，不声称是真实实验室条件或供应商报价。
+1. **Hypotheses & Factors**: Falsifiable hypotheses with null baselines, operational definitions, measurement methods, units, and inherited finite parameter bounds.
+2. **Controls & Randomization**: Multi-arm controls (blank/negative, positive benchmark, factor gradient / center-point replicate), confounder mapping, stratified blocking, seeded randomization, and biological-vs-technical replicate separation.
+3. **Equipment & Materials**: Step-level bindings to stated instruments, consumables, availability flags, and substitutability notes without fabricating models.
+4. **Schedule & Budget Arithmetic**: Auditable `Decimal` cost and booking-window math (`quantity * unit_price` or prospective per-sample contract formulas), explicit unpriced-item segregation, and hard budget/window conflict flagging.
+5. **Finite Domains & Version Revisions**: Strict checking of `min`/`max`, `step_size`, `hardware_ceiling`, `safety_ceiling`, `material_ceiling`, and `mutual_exclusions`, plus pairwise before/after diffs (`v1 -> v2 -> v3`).
+6. **Failure Modes & Confirmation Gates**: Trigger-threshold, hard stop-rule, fallback path, and escalation-owner matrices alongside institutional sign-off gates (EHS, ethics/IRB/IACUC, facility booking, procurement, statistical power).
 
-## 输入
+## Trigger & Non-Trigger Boundaries
 
-- `/input/case.json`（可用 `--case` 覆盖）：至少含 `case_id` 与 `output_contract`；常见可选键为 `task`、`objective`、`sources`、`materials`、`plans`/`candidate_plans`/`plan_versions`、`parameters`/`parameter_domains`、`resources`、`equipment`、`budget`、`constraints`。
-- `/input/task.md`（可选）：作为目标与约束的补充文本，缺失时只用 `case.json`。
-- 输出目录默认 `/app/output`，中间文件写 `--work`（默认 `/app/work`）。
+**Use this skill when**:
+- The task asks to design, critique, compare, or iteratively revise an experimental protocol from `/input/case.json`, `/input/task.md`, and sibling scientific/SOP materials.
+- Candidate revisions must be audited against finite parameter intervals, mutual exclusions, equipment readiness, control completeness, and budget or booking-window ceilings.
+- Deliverables must bind 100% of `/input/case.json -> output_contract` keys (including path-typed `.md`/`.csv`/`.json` artifacts) while keeping `/app/output/result.json <= 22,528` bytes.
 
-字段名不做硬编码假设：脚本递归查找同名或近义键；找不到就如实标为 `not_provided`，不编造设备型号、价格或文献。
+**Do NOT use this skill for**:
+- Pure literature surveys, post-hoc statistical data modeling, manuscript polishing, or translation.
+- Live internet searches for vendor pricing, chemical stock, or external databases (strictly offline).
+- Replacing institutional EHS safety approval, ethics committee review, or biostatistician power sign-off.
+- Fabricating missing instrument specifications, unit prices, executed wet-lab runs, or future measured responses.
 
-## 处理流程（对应评分维度）
+## Supported Input Topologies
 
-1. **目标与假设（任务完成度/正确性）**：从 `objective`/`task`/`title` 取研究目标；生成 1–3 条可证伪假设，每条含自变量、因变量、比较关系与判据。目标缺失时状态降为 `insufficient_input`。
-2. **变量操作化（正确性）**：为每个变量给出角色（`independent`/`dependent`/`confounder`/`controlled`）、操作定义、测量方式、单位与取值范围；范围只从输入参数域或设备量程继承。
-3. **对照设计（正确性）**：至少给出空白/阴性对照、阳性对照与剂量或条件梯度；每个对照写明排除的混杂类型；缺少阳性对照时在 `uncertainty` 中标注。
-4. **步骤与参数（完整性）**：按“样品准备→分组/对照→处理→测量→判读”生成有序步骤，绑定设备与参数区间；每步写时长、并行关系和产出物。
-5. **资源与时间成本（完整性/可核验性）**：从资源条目汇总耗材数量×单价、设备机时×费率、人工工时；金额与时长给出单位与算术过程；缺价目时写 `unit_price_not_provided` 而不估造。
-6. **风险与异常（可靠体验）**：给出失败模式、判据、止损点、替代路径和转人工节点，覆盖污染、无信号、重复性差、样本不足、设备排期冲突。
-7. **版本修订（创新增益/可核验性）**：按 `version`/`revision` 排序候选方案，取最新版为基线，与上一版做字段级差异；列出采纳/未采纳理由与受影响约束。
-8. **确认项与自查（可靠体验）**：单列安全、伦理、设备可用性和专家确认项；未确认事项不得写成既成事实。
+| Topology | Invocation | Handling |
+|---|---|---|
+| Single case JSON | `--case /input/case.json` | Reads case JSON plus sibling materials in the same directory |
+| Input directory | `--input /input` or `--case /input` | Discovers `case.json`/`input.json`, `task.md`, and sibling `.md/.txt/.csv/.tsv/.xlsx/.docx/.pdf` |
+| Multi-case environment | `environment/cases/<CASE>/input.json` (or `interface-example*`) | Solves every discovered case; primary target writes `result.json`, siblings write `cases/<case_id>.json` |
 
-## 输出契约
+Optional non-stdlib parsers (`fitz`, `pypdf`, `openpyxl`, `docx`) are guarded via `try/except ImportError` with built-in stdlib fallbacks.
 
-`/app/output/result.json` 顶层保留：
-
-| 字段 | 含义 |
-|-|-|
-| `case_id` | 与输入一致 |
-| `output_contract` 的每个字段 | 命中可映射内容则填真实值，否则 `null` 并在 `contract_notes` 记录原因 |
-| `status` | `success` / `partial` / `insufficient_input` / `failed` |
-| `result` | `research_question`、`hypotheses`、`variables`、`controls`、`steps`、`parameters`、`resources`、`readout_criteria`、`risks`、`confirmations`、`revision`、`budget`、`validation_checklist` |
-| `evidence` | 输入文件、命中键路径、来源定位、规则版本 |
-| `uncertainty` | 缺失价格/量程、未确认排期、假设边界 |
-| `errors` | 真实错误列表（不吞异常） |
-| `stats` | 计数与汇总（步骤数、变量数、总时长、总成本） |
-
-## 异常处理表
-
-| 情况 | 处置 | 状态 |
-|-|-|-|
-| `case.json` 缺失或非法 JSON | 输出空骨架 + `case_load_failed` | `failed` |
-| 无 `output_contract` | 仍输出标准字段，`contract_notes` 说明 | `partial` |
-| 无研究目标文本 | 不生成假设，列出缺失项 | `insufficient_input` |
-| 无候选方案 | 从零生成单版方案，`revision` 标 `no_prior_version` | `partial` |
-| 参数只有名称无范围 | 变量表填 `range_not_provided` | `partial` |
-| 资源缺单价或费率 | 成本标 `not_priced`，不估算 | `partial` |
-| 约束互相冲突（时间窗 < 总时长） | 标 `constraint_conflict` 并给最短可行路径 | `partial` |
-| 输出目录不可写 | 尝试工作目录回退，仍失败则 `failed` | `failed` |
-
-## 限制
-
-- 不联网、不查数据库、不读取私有路径；只使用案例输入与 `task.md`。
-- 不生成具体供应商报价、真实设备库存或伦理批号；这些只能来自输入契约。
-- 不做统计功效计算，除非输入提供效应量与方差；否则只给样本量下限提示。
-- 不把候选方案中的宣传性描述当作已验证事实。
-
-## 最小调用示例（示例，非官方案例结果）
+## Primary Commands
 
 ```bash
-python /skills/weekly-skill/scripts/run_skill.py --case /input/case.json --out /app/output/result.json --work /app/work
+# 1. Fail-safe deterministic forge (preferred primary command; always exits 0)
+python3 /skills/weekly-skill/scripts/run_skill_safe.py --case /input/case.json --output /app/output/result.json --work /app/work
+
+# 2. Direct CLI equivalent (run / audit / selftest)
+python3 /skills/weekly-skill/bin/protocol_forge.py run --case /input/case.json --output /app/output/result.json --work /app/work
+python3 /skills/weekly-skill/bin/protocol_forge.py audit --case /input/case.json --output /app/output/result.json --compact
+python3 /skills/weekly-skill/bin/protocol_forge.py selftest
 ```
 
-示意输入：`{"case_id":"synthetic-plan-demo","output_contract":{"plan":"object","risks":"array"}}`。示意输出保留 `case_id`、`plan`、`risks`、`status`；无目标与候选方案时为 `insufficient_input`，`plan` 为 `null`。仅为接口示例，不是官方固定案例结果。
+## Agent Execution Workflow (4 Deterministic Steps)
 
+Execute these four steps directly—**strictly forbidden: inspecting `/skills/weekly-skill/*.py` source files, calling `ls`/`mkdir`/`python3 -c`, or writing scratch scripts in `/app/work`** (always use `read_file` / `list_dir` directly):
 
-## Quickstart
+1. **Forge Baseline & Brief**: Run `python3 /skills/weekly-skill/scripts/run_skill_safe.py --case /input/case.json --output /app/output/result.json --work /app/work`. This deterministically ingests all input documents/tables, computes exact `Decimal` resource/schedule ledgers, audits every candidate plan against finite domains and mutual exclusions, binds 100% of `output_contract` keys and path artifacts, guarantees `result.json <= 22,528 B`, and writes `/app/work/forge_brief.md` (`<= 6 KB`).
+2. **Inspect Grounded Evidence via `read_file`**: In one parallel turn, call `read_file` on `/app/work/forge_brief.md` and key `/input/` SOP/source files (plus `list_dir` on `/app/output`). Verify numerical ceilings, cost formulas, control arms, `verification_passed: true`, and revision diffs.
+3. **Domain Refinement (Optional, Single Pass)**: Only if the case requires richer bilingual or domain-specific explanation, use `write_file` once to enrich the Markdown report (`/app/output/protocol_report.md` and any contract-declared `.md` path) without altering verified `Decimal` arithmetic or exceeding `22,528 B` on `result.json`.
+4. **Final Audit & Mandatory Immediate Stop**: Run `python3 /skills/weekly-skill/bin/protocol_forge.py audit --case /input/case.json --output /app/output/result.json --compact`. The moment stdout returns `"audit_ok": true` (`missing_keys: []`, `missing_paths: []`, `within_22kb: true`), **DO NOT call any further tools**—immediately deliver a concise summary of the recommended revision, arithmetic ledger, and open confirmation gates.
 
-在包根目录执行：
+## Experimental Design Rigor Matrix
+
+| Dimension | Minimum Mandatory Standard | Rejection / Escalation Rule |
+|---|---|---|
+| Hypotheses | Independent factor, dependent endpoint, null baseline, falsification threshold | Reject directional speculation phrased as measured outcome |
+| Controls | Negative/blank + positive benchmark + gradient or center-point replicate | Flag single-blank-only plans as `conditional_needs_revision` or `infeasible` |
+| Randomization | Stratified blocking across booking windows with logged deterministic RNG seed | Never pool repeated technical scans as independent biological replicates |
+| Replication & Power | Separate biological units from technical repeats; cite input `sample_count` | Flag formal power calculation to biostatistician unless pilot variance is given |
+| Finite Domains | Check `[min, max]`, `step_size`, hardware/safety/material ceilings, `mutual_exclusions` | Hard-block any breach; never label breached revision `feasible` |
+| Arithmetic & Booking | Exact `Decimal` totals for cost, hours, and `ceil(n / samples_per_window)` | Segregate unpriced items; flag budget or window overruns explicitly |
+| Safety & Ethics | Trigger/stop/fallback/owner playbooks + local EHS/IRB/booking confirmation gates | Never assert approved permits, live quotes, or executed physical runs |
+
+## Hard Scientific & Epistemic Rules
+
+- **Finite Domain Supremacy**: Never mark a candidate plan `feasible` or `recommended` if any parameter breaches `[min, max]`, `step_size`, `hardware_ceiling`, `safety_ceiling`, `material_ceiling`, or a `mutual_exclusions` rule, or if required equipment is unavailable/uncalibrated.
+- **Multi-Control Requirement**: Single-blank-only plans must be flagged as inadequate; recommended protocols require negative/blank, positive benchmark, and gradient/replicate controls with explicit confounder mapping.
+- **No Guessing Missing Facts**: Unstated durations stay `null` (`duration_source="not_provided"`), unpriced items are isolated in `unpriced_items`, and formal statistical power stays flagged for biostatistician review unless pilot variance and effect size are provided.
+- **Prospective Boundary Guard**: Never claim wet-lab execution occurred, future experimental metrics were measured, commercial quotes were confirmed live, or EHS/IRB/IACUC permits were granted. Record all open prerequisites in `confirmations` and `uncertainty`.
+- **22 KB JSON Budget Guard**: `/app/output/result.json` MUST remain `<= 22,528` UTF-8 bytes; place extended prose in the Markdown report and tabular details in `protocol_steps.csv`, `resource_ledger.csv`, and `version_diff_matrix.csv`.
+
+## Output Contract Binding & Companion Artifacts
+
+Every run emits `/app/output/result.json` plus companion artifacts in `/app/output/`:
+
+| Artifact | Purpose |
+|---|---|
+| `result.json` | Machine-readable contract payload (`<= 22,528 B`) with exact `case_id`, `status`, all `output_contract` keys, `result`, `evidence`, `uncertainty`, `stats`, and `verification` |
+| `protocol_report.md` | Full human-reviewable scientific narrative, DoE tables, revision arguments, risks, and confirmation gates (also mirrored to any custom `.md` path in `output_contract`) |
+| `protocol_steps.csv` | Dependency-ordered step ledger (`P1`–`P6`) with duration provenance and equipment bindings |
+| `resource_ledger.csv` | Auditable `Decimal` line-item cost and machine-hour ledger with unpriced items isolated |
+| `version_diff_matrix.csv` | Pairwise field-level before/after diffs (`v1 -> v2 -> v3`) with verdict transitions and cost deltas |
+
+Unmappable `output_contract` keys are explicitly set to `null` and recorded in `contract_notes`. Sample files under `samples/electrochem_doe_demo/` are synthetic offline fixtures solely for interface validation—never official evaluation cases.
+
+## Degradation & Exception Matrix
+
+| Condition | Status | Exit | Deterministic Recovery |
+|---|---|---|---|
+| Missing or malformed `case.json` | `failed` | `0` | Writes structured fallback `result.json` preserving contract keys |
+| Empty `{}` or missing objective | `insufficient_input` | `0` | Emits honest skeleton without inventing hypotheses or numbers |
+| Missing prices, unbounded domains, or unreadable PDF/DOCX | `partial` | `0` | Solves all grounded inputs; logs missing facts in `uncertainty` |
+| Budget overrun or booking-window conflict | `partial` | `0` | Reports exact Decimal deficit/hours and blocks infeasible candidate |
+| `result.json` exceeds `22,528 B` | unchanged | `0` | Lossless staged compaction preserves all contract keys & figures |
+
+## Self-Verification & Synthetic Offline Fixture
+
+Before finalizing any deliverable, verify these seven invariants:
+
+1. `/app/output/result.json` parses cleanly and stays strictly `<= 22,528` UTF-8 bytes (`within_22kb: true`).
+2. Top-level `case_id` matches `/input/case.json`, and 100% of `output_contract` keys exist at the top level.
+3. Every path-typed contract deliverable (`.md`, `.csv`, `.json`) exists on disk under `/app/output/`.
+4. Every recommended revision satisfies all finite domains, step grids, ceilings, mutual exclusions, and multi-control gates.
+5. All budget and booking-window totals are reproducible via exact `Decimal` arithmetic with unpriced items listed separately.
+6. All failure modes specify trigger criterion, stop rule, fallback path, and escalation owner; safety/ethics/booking items remain flagged as pending confirmation.
+7. Zero claims of executed wet-lab runs, live commercial quotes, approved permits, or measured future responses appear anywhere in JSON or Markdown.
+
+Offline fixture smoke command (synthetic electrochemistry OER/EIS demo only — not an official test case):
 
 ```bash
-python scripts/run_skill.py --case examples/demo-case/case.json --out ./demo-output/result.json
+python3 /skills/weekly-skill/scripts/run_skill_safe.py \
+  --case /skills/weekly-skill/samples/electrochem_doe_demo/case.json \
+  --output /app/output/result.json --work /app/work
 ```
 
-- 演示案例：`examples/demo-case/case.json`（两版本小规模培养方案，含参数边界、资源单价与预算；纯合成）。
-- 输出：`result.json` 含 `plan`、`hypotheses`、`steps`、`risks`、`revision`、`budget`，并给出预算与时间窗核对；本案例实测 `status="success"`。
+## Reference Modules
 
-## 交付保证（单次运行）
-
-一次 `python scripts/run_skill.py` 即产出完整交付物：`result.json`（`output_contract` 全键 + 实质内容）、`report.md`（人类可读报告）、`validation.json`（自检项与证据）、`provenance.json`（输入哈希与可复现声明）。不存在第二阶段：输入无法支持的项目写入 `uncertainty` 并说明原因，不写占位符、不留 `pending`。
-
-- 输入缺失、JSON 损坏、字段异常时仍写出结构化 `result.json` 并以 0 退出。
-- 不联网、不伪造实验数据、不声称平台评分或官方案例结果。
-- 同一输入重复运行字节一致；`validation.json` 的 `all_passed` 应为 `true`。
+Consult bundled reference specifications when nuanced judgment is required:
+- `references/doe_factor_control_guide.md` — Factor taxonomy, hypotheses, multi-arm controls, blocking, randomization, and power boundaries.
+- `references/revision_safety_constraints.md` — Finite domain ceilings, mutual exclusions, `Decimal` ledger math, version diffs, and risk playbooks.
+- `references/evidence_honesty_policy.md` — Source provenance, verbatim citations, prospective epistemic guardrails, and three-state degradation.
+- `references/output_contract_schema.md` — Contract binding rules, path-artifact rendering, `22,528 B` compaction tiers, and verification checks.
