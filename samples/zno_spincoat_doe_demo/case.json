@@ -1,0 +1,239 @@
+{
+  "case_id": "zno-spincoat-doe-01",
+  "objective": "在 14 小时洁净室预约窗口与 1,800 CNY 预算上限内，系统比较溶胶-凝胶旋涂氧化锌（ZnO）薄膜的旋涂转速与退火温度对 380 nm 透光率及霍尔电子迁移率的影响，审校 3 版候选方案并输出可排期、可复核的推荐实验方案。",
+  "min_replicates": 3,
+  "budget_limit": 1800,
+  "currency": "CNY",
+  "time_window_h": 14,
+  "samples_per_window": 9,
+  "max_windows": 2,
+  "parameters": [
+    {
+      "name": "spin_speed_rpm",
+      "min": 1500,
+      "max": 4500,
+      "step_size": 500,
+      "hardware_ceiling": 4500,
+      "unit": "rpm",
+      "default": 3000,
+      "source": "facility_sop.md#L12"
+    },
+    {
+      "name": "anneal_temp_c",
+      "min": 300,
+      "max": 500,
+      "step_size": 50,
+      "material_ceiling": 500,
+      "safety_ceiling": 520,
+      "unit": "°C",
+      "default": 450,
+      "source": "facility_sop.md#L15"
+    },
+    {
+      "name": "sol_concentration_mol_l",
+      "values": [0.25, 0.5, 0.75],
+      "unit": "mol/L",
+      "default": 0.5,
+      "source": "facility_sop.md#L19"
+    },
+    {
+      "name": "anneal_hold_min",
+      "min": 20,
+      "max": 90,
+      "step_size": 10,
+      "unit": "min",
+      "default": 40,
+      "source": "facility_sop.md#L21"
+    }
+  ],
+  "mutual_exclusions": [
+    {
+      "id": "MX-01",
+      "rule": "spin_speed_rpm >= 4000 and sol_concentration_mol_l >= 0.75",
+      "conditions": [
+        {"param": "spin_speed_rpm", "op": ">=", "value": 4000},
+        {"param": "sol_concentration_mol_l", "op": ">=", "value": 0.75}
+      ],
+      "reason": "高浓度溶胶在高转速下产生严重边缘堆积与膜厚不均（facility_sop.md#L25）。"
+    }
+  ],
+  "variables": [
+    {
+      "name": "spin_speed_rpm",
+      "role": "independent",
+      "operational_definition": "匀胶机主步进阶段恒定转速设定值（2000 / 3000 / 4000 rpm 三水平）",
+      "measurement": "匀胶机内置转速编码器实时日志读数",
+      "unit": "rpm",
+      "min": 1500,
+      "max": 4500
+    },
+    {
+      "name": "anneal_temp_c",
+      "role": "independent",
+      "operational_definition": "管式炉恒温区空气气氛退火设定温度（350 / 450 °C 两水平）",
+      "measurement": "K 型热电偶控温曲线记录",
+      "unit": "°C",
+      "min": 300,
+      "max": 500
+    },
+    {
+      "name": "hall_mobility_cm2_vs",
+      "role": "dependent",
+      "operational_definition": "范德堡四探针法测得的室温薄膜霍尔电子迁移率",
+      "measurement": "霍尔效应测试仪（0.5 T 磁场，每片 3 次技术读数取中位数）",
+      "unit": "cm^2/(V*s)"
+    },
+    {
+      "name": "uv_transmittance_380nm_pct",
+      "role": "dependent",
+      "operational_definition": "以洁净硼硅酸盐玻璃为空白参比测得的 380 nm 透射率",
+      "measurement": "双光束紫外-可见分光光度计（带宽 2 nm）",
+      "unit": "%"
+    },
+    {
+      "name": "prebake_temp_c",
+      "role": "controlled",
+      "operational_definition": "旋涂后热台预烘烤温度恒定在 150 ± 3 °C 持续 10 min",
+      "measurement": "红外测温校核热台表面温度",
+      "unit": "°C"
+    },
+    {
+      "name": "furnace_thermal_gradient_zone",
+      "role": "confounder",
+      "operational_definition": "管式炉石英舟前中后温区差异及不同批次基底表面润湿性波动",
+      "measurement": "按退火炉次设区组并在舟内采用固定随机种子排布",
+      "unit": null
+    }
+  ],
+  "candidate_plans": [
+    {
+      "version": "v1",
+      "label": "高转速高温初稿",
+      "spin_speed_rpm": 4500,
+      "anneal_temp_c": 550,
+      "sol_concentration_mol_l": 0.75,
+      "anneal_hold_min": 60,
+      "replicates": 2,
+      "technical_repeats": 2,
+      "total_samples": 12,
+      "controls": ["blank_substrate"],
+      "estimated_cost_cny": 1350,
+      "estimated_hours": 10.0,
+      "notes": "仅含空白基底对照，试图通过 550 °C 提高结晶度。"
+    },
+    {
+      "version": "v2",
+      "label": "大样本全因子扩增稿",
+      "spin_speed_rpm": 3000,
+      "anneal_temp_c": 450,
+      "sol_concentration_mol_l": 0.5,
+      "anneal_hold_min": 60,
+      "replicates": 6,
+      "technical_repeats": 3,
+      "total_samples": 36,
+      "controls": ["blank_substrate", "commercial_zno_reference", "spin_speed_gradient"],
+      "estimated_cost_cny": 2140,
+      "estimated_hours": 16.5,
+      "notes": "补齐三类对照并扩充到 6 独立重复，但超出 1,800 CNY 与 14 h 窗口。"
+    },
+    {
+      "version": "v3",
+      "label": "区组均衡可行修订稿",
+      "spin_speed_rpm": 3000,
+      "anneal_temp_c": 450,
+      "sol_concentration_mol_l": 0.5,
+      "anneal_hold_min": 40,
+      "replicates": 3,
+      "technical_repeats": 3,
+      "total_samples": 18,
+      "controls": ["blank_substrate", "commercial_zno_reference", "spin_speed_gradient_2000_3000_4000"],
+      "blocking": "按 2 个预约窗口（每窗 9 片）分层区组化",
+      "blinding": "霍尔与分光光度计测样员采用匿名编码单盲读数",
+      "rng_seed": 202612,
+      "estimated_cost_cny": 1690,
+      "estimated_hours": 12.0,
+      "notes": "在参数域与预算时间窗内平衡重复数、三臂对照与盲法区组。"
+    }
+  ],
+  "resources": [
+    {
+      "name": "硼硅酸盐光学玻璃基底（25x25 mm）",
+      "kind": "consumable",
+      "quantity": 24,
+      "unit": "片",
+      "unit_price": 12.5,
+      "availability": "prospective_in_stock",
+      "source": "pricing_contract.csv#row2"
+    },
+    {
+      "name": "二水合醋酸锌溶胶前驱体套装（含稳定剂）",
+      "kind": "consumable",
+      "quantity": 2,
+      "unit": "套",
+      "unit_price": 185.0,
+      "availability": "prospective_in_stock",
+      "source": "pricing_contract.csv#row3"
+    },
+    {
+      "name": "KW-4B 台式匀胶机（洁净室机时）",
+      "kind": "equipment",
+      "quantity": 4,
+      "unit": "机时",
+      "unit_price": 110.0,
+      "hours": 4.0,
+      "availability": "prospective_bookable",
+      "source": "pricing_contract.csv#row4"
+    },
+    {
+      "name": "GSL-1100X 管式退火炉（洁净室机时）",
+      "kind": "equipment",
+      "quantity": 5,
+      "unit": "机时",
+      "unit_price": 80.0,
+      "hours": 5.0,
+      "availability": "prospective_bookable",
+      "source": "pricing_contract.csv#row5"
+    },
+    {
+      "name": "UV-Vis 与霍尔效应表征机时",
+      "kind": "equipment",
+      "quantity": 3,
+      "unit": "机时",
+      "unit_price": 60.0,
+      "hours": 3.0,
+      "availability": "prospective_bookable",
+      "source": "pricing_contract.csv#row6"
+    },
+    {
+      "name": "公用管网高纯吹扫氮气（未单列计价）",
+      "kind": "consumable",
+      "quantity": 1,
+      "unit": "批",
+      "unit_price": null,
+      "availability": "facility_shared_unpriced",
+      "source": "pricing_contract.csv#row7"
+    }
+  ],
+  "output_contract": {
+    "plan": "object",
+    "hypotheses": "array",
+    "variables": "array",
+    "controls": "array",
+    "steps": "array",
+    "parameters": "array",
+    "resources": "array",
+    "budget": "object",
+    "risks": "array",
+    "confirmations": "array",
+    "revision": "object",
+    "candidate_comparison": "array",
+    "protocol_report_path": {
+      "type": "path",
+      "value": "zno_protocol_report.md"
+    },
+    "budget_csv_path": {
+      "type": "path",
+      "value": "budget_ledger.csv"
+    }
+  }
+}

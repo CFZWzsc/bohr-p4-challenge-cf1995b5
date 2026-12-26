@@ -1,6 +1,0 @@
-name,kind,quantity,unit,unit_price,hours,availability
-Gamry Interface 1010E Potentiostat,equipment,1,booking,95.0,9.0,available
-Pine MSR Rotating Disk Rotator,equipment,1,booking,0.0,9.0,available
-High-purity KOH Electrolyte Kit,consumable,6,electrode_run,32.0,,in_contract
-Ni-Foam & Glassy Carbon Consumables,consumable,6,electrode_run,28.0,,in_contract
-Commercial RuO2 Benchmark Powder,reagent,1,vial,,,unpriced_in_demo

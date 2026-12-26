@@ -1,53 +1,65 @@
-package:
-  id: exp-design-forge
-  release: "1.0.0"
-  entrypoint_doc: SKILL.md
-  spdx_license: MIT
+# 实验方案生成与优化技能资源清单
+skill:
+  name: lab-protocol-architect-zh
+  version: 2.0.0
+  entry: SKILL.md
+  language: zh-CN
 
-execution:
-  python_min: "3.10"
+runtime:
+  python: ">=3.10"
   stdlib_first: true
-  optional_guarded_libs:
+  optional_guarded_packages:
     - fitz
     - pypdf
     - openpyxl
     - docx
-  offline_only: true
+  network: false
   deterministic: true
   max_result_json_bytes: 22528
 
-interfaces:
-  safe_wrapper: scripts/run_skill_safe.py
-  forge_cli: bin/protocol_forge.py
-  input_mount: /input
-  scratch_mount: /app/work
-  deliverables_mount: /app/output
+io:
+  input_dir: /input
+  input_case: /input/case.json
+  input_task: /input/task.md
+  work_dir: /app/work
+  output_dir: /app/output
+  output_result: /app/output/result.json
+  orchestrator: scripts/protocol_orchestrator.py
+  safe_entry: scripts/run_skill_safe.py
 
-modules:
-  - bin/protocol_forge.py
-  - scripts/run_skill_safe.py
-  - exp_design_forge/__init__.py
-  - exp_design_forge/intake_manifest.py
-  - exp_design_forge/factor_matrix_engine.py
-  - exp_design_forge/control_safety_audit.py
-  - exp_design_forge/contract_binder.py
+bundled:
+  scripts:
+    - scripts/protocol_orchestrator.py
+    - scripts/run_skill_safe.py
+  modules:
+    - kernel_plan_v2/__init__.py
+    - kernel_plan_v2/schema_types.py
+    - kernel_plan_v2/source_reader.py
+    - kernel_plan_v2/doe_constraint_kernel.py
+    - kernel_plan_v2/ledger_calculator.py
+    - kernel_plan_v2/contract_finalizer.py
+  references:
+    - references/doe_rigor_rubric.md
+    - references/constraint_ledger_spec.md
+    - references/contract_epistemic_guide.md
+  samples:
+    - samples/zno_spincoat_doe_demo/case.json
+    - samples/zno_spincoat_doe_demo/task.md
+    - samples/zno_spincoat_doe_demo/facility_sop.md
+    - samples/zno_spincoat_doe_demo/pricing_contract.csv
 
-references:
-  - references/doe_factor_control_guide.md
-  - references/revision_safety_constraints.md
-  - references/evidence_honesty_policy.md
-  - references/output_contract_schema.md
+outputs:
+  primary: result.json
+  companions:
+    - experiment_plan_report.md
+    - plan_steps.csv
+    - budget_ledger.csv
+    - version_diff.csv
+  multi_case_dir: cases
 
-sample_fixtures:
-  - samples/electrochem_doe_demo/case.json
-  - samples/electrochem_doe_demo/task.md
-  - samples/electrochem_doe_demo/potentiostat_cell_sop.md
-  - samples/electrochem_doe_demo/reagent_rates.csv
-
-deliverables:
-  primary_json: result.json
-  companion_artifacts:
-    - protocol_report.md
-    - protocol_steps.csv
-    - resource_ledger.csv
-    - version_diff_matrix.csv
+limits:
+  max_text_files: 50
+  max_single_file_bytes: 512000
+  max_package_bytes: 2097152
+  symlinks_allowed: false
+  prepared_answers_allowed: false
