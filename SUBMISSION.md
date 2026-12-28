@@ -1,42 +1,51 @@
-# SUBMISSION.md — 实验方案生成、校核与修订技能说明
+## 好任务
 
-## 一、好任务：解决什么真实科研痛点
+This Skill converts an experimental case description into an executable, auditable experiment plan. It targets research designs that must be justified on paper before any bench or field work: hypothesis formulation, control design, parameter-domain compliance, resource and budget arithmetic, risk triggers with downgrade paths, and versioned diffing of candidate plans.
 
-在材料合成、生命科学、物理表征与工程测试的立项前阶段，研究者拿到研究目标、仪器手册与预算排期约束后，往往需要将其转化为一份真正可以排期报价、能够通过同行评审且具备异常止损机制的实验方案。普通通用模型在面对这类任务时，常出现五类高频失真：
+Typical inputs live under `/input`: a `case.json` (or `input.json`) carrying `objective`/`research_goal`/`goal`, variables, candidate parameter ranges, candidate plans or versions, `budget_limit`, `time_window_h`, and a required `output_contract` listing top-level result keys. Supporting materials — `protocol.md`, `*.txt`, `*.csv`, `*.tsv`, `*.xlsx`, `*.docx`, `*.pdf` — are read from the case directory and surfaced in `material_documents` and `material_tables` so every quoted fact is traceable to a file and a locator.
 
-1. **流程空泛化**：只复述研究目标并套用“样品准备—实验处理—数据分析”模板，缺少可证伪假设、零假设与变量操作性定义；
-2. **对照与设计缺陷**：只放单一空白组而缺失阳性基准或梯度对照，混淆技术重复与生物学重复，忽略盲法、区组随机化与中期停试规则；
-3. **硬约束与算术失算**：依赖语言模型心算导致试剂耗材单价汇总、设备机时占用或预约窗口核算出错，甚至推荐超出设备量程或触发互斥条件的参数组合；
-4. **版本修订不可追溯**：面对多版候选方案（如 v1/v2/v3）无法系统呈现字段级变更、违约消除证据与受影响约束；
-5. **前瞻边界越界**：将规划假设写成已获批准的安全/伦理许可、实时供应商报价或已测实验结论，或因缺失字段而编造数值。
+Expected deliverables are `result.json` conforming to `output_contract` (top-level keys `plan`, `hypotheses`, `steps`, `risks`, `revision`, `budget` all present and correctly typed), plus `plan_steps.csv` with a fixed six-row step skeleton and `budget_ledger.csv` with per-line cost arithmetic. Multi-case inputs additionally produce `<out>/cases/<case_id>.json`.
 
-本技能面向上述真实科研规划闭环，将“确定性符号校核引擎”与“模型领域推理”解耦协作，既杜绝算术与硬约束幻觉，又保留面向不同科研体系的深度实验设计能力。
+Out of scope: the Skill is offline and deterministic. It does not fetch vendor quotes or current literature, does not perform statistical power analysis, and does not substitute for safety or ethics approval — those are emitted as pending confirmations only. Missing device durations, prices, sample sizes, or approvals are never invented; they stay `null` and are recorded in `uncertainty` and `contract_notes`.
 
-## 二、好作品：独立架构、使用方法与适用边界
+The value is auditability: every number in the deliverable is recomputed by code and re-checkable against the case file, so a plan can be reviewed line by line before resources are committed.
 
-### 核心模块布局（纯文本 UTF-8，标准库优先，可选依赖全守卫）
+## 好作品
 
-- `SKILL.md`：精简高信噪比中文操作指南，规范“预核 → 领域综合 → 非阻断终验”三步闭环，并按需指向三份中文方法参考文档。
-- `scripts/protocol_orchestrator.py`：主调度入口，支持 `inspect`（不预写空壳 `result.json`，输出 `/app/work/plan_dossier.md` 与 `/app/work/computed_ledger.json`）、`finalize --autofix`（非阻断契约补全、前瞻边界扫描与 ≤22,528 字节无损压缩）、`oneshot` 与 `selftest`。
-- `scripts/run_skill_safe.py`：面向离线单步执行与三态冒烟检测的容错入口，无论正常、缺失或空输入均保证写出可解析 JSON 且恒定退出码 `0`。
-- `kernel_plan_v2/`：独立设计的不可变记录（`NamedTuple`）与结构模式匹配（`match/case`）内核，包含：
-  - `schema_types.py`：领域数据结构与声明式核验规则表；
-  - `source_reader.py`：支持 JSON、Markdown、CSV/TSV、XLSX、DOCX 与文本 PDF 的多格式读取（所有可选第三方解析器均以 `try...except ImportError` 隔离并提供标准库回退）以及多案例环境发现；
-  - `doe_constraint_kernel.py`：有限参数域/步长/硬件与材料上限/互斥规则求解器、三版本字段级 diff 与字典序候选裁决、多臂对照/盲法/区组随机化/重复功效/停试规则与风险预案生成器；
-  - `ledger_calculator.py`：`Decimal` 精确成本与机时排期核算器、紧凑简报与配套 CSV/Markdown 导出器；
-  - `contract_finalizer.py`：非阻断 `--autofix` 契约对齐、路径型产物补全、七项机器可核验自检清单、前瞻认知边界审计与分级无损压缩器。
-- `references/`：三份可复用的中文科研规划规范（`doe_rigor_rubric.md`、`constraint_ledger_spec.md`、`contract_epistemic_guide.md`）。
-- `samples/zno_spincoat_doe_demo/`：全新合成的氧化锌（ZnO）薄膜旋涂与退火三版本实验规划示例，仅用于离线接口验证，非正式测试案例。
+`SKILL.md` defines the nine-stage pipeline, the output schema, the status enum, and the division of labour: the Agent runs entrypoints and reports in prose, and must never hand-write `result.json`.
 
-### 适用条件与明确限制
+The Python scripts carry the work:
 
-- **适用**：给定 `/input/case.json`、`task.md` 及同级实验材料，需输出绑定 `output_contract` 的结构化方案、预算排期台账与版本修订依据。
-- **不适用与边界**：完全离线运行，不查询实时库存或供应商报价；不替代机构安全/伦理/设备管理员正式审批；缺少单价或步骤机时保持 `null` 并写入 `uncertainty`，不编造数据；扫描件 PDF 无文本层时如实登记受限状态。
+- `scripts/run_skill__mb6b1f5.py` — preferred entrypoint. Probes the environment, guarantees writing outputs, and always exits 0.
+- `scripts/run_skill.py` — equivalent driver supporting both `--case` and `--input`/`--work`/`--out` forms.
+- `scripts/lib/case_shell_m0af5a0.py` — case discovery and normalization (single case, directory, or `environment/cases/<CASE>/input.json`), field-path tracking into `goal_source`.
+- `scripts/lib/env_probe_m262605.py` — runtime environment detection and output-directory writability checks.
+- `scripts/material_i_m65f6e1.py` — material ingestion for documents and tables, producing traceable locators.
+- `scripts/sk_entry_m9096ae.py` — stage orchestration across the nine pipeline steps.
+- `scripts/check_resu_m23ae70.py` — contract self-check: schema validation, enum validation, and `output_contract` key coverage.
 
-## 三、好效果：离线验证与行为对照
+`references` holds the rule definitions the scripts apply — the fixed six-step skeleton and ordering, parameter-domain normalization, and the risk/confirmation taxonomy.
 
-以下仅报告本工作区实际执行的离线自测与本地沙盒回放结果（不含任何未实测的外部评测分数）：
+Pipeline stages: locate the goal, normalize parameter domains and variables, diff candidate plan versions into `revision` (or set `no_prior_version`), derive falsifiable hypotheses and `readout_criteria`, emit the six fixed steps with `duration_source`, compute `line_cost = quantity × unit_price` and `total_cost = Σ line_cost`, compare to `budget_limit` and `time_window_h` for `within_budget`/`time_conflict`, attach trigger/stop-loss/downgrade risk records and confirmations, backfill `output_contract` keys, then run verification.
 
-1. **静态合规与依赖安全校验**：通过单包结构与 UTF-8 文本上限检查（零二进制、零宿主机路径泄露、零挑战编号字面量、零未守卫可选导入）。
-2. **三态容错冒烟验证（正常 / 缺失 / 空输入）**：在合成多文件示例、缺失路径与空对象 `{}` 三种输入下均以退出码 `0` 结束并产出可解析的 `result.json`；正常案例输出 `status="answered"` 且不误降级为 `"partial"`，缺失与空输入如实降级为 `"insufficient_evidence"` 且零编造数值。
-3. **内置对抗自测与 16,384-token 本地沙盒回放**：验证了三版本候选方案越界拦截（识别 `v1` 上限与单空白对照缺陷、`v2` 预算与机时冲突并推荐可行版 `v3`）、精确 `Decimal` 台账复算、`output_contract` 顶层全键及路径型 `.md`/`.csv` 产物生成、以及 `result.json <= 22,528` 字节预算收敛；相比无技能基础流程，消除了人工心算偏差、字段漏配与前瞻声明越界问题。
+Runtime distinguishes three failure classes. Missing materials or unparseable fields yield `insufficient_input` or `partial`, with gaps written to `uncertainty`, `errors`, and `contract_notes`. Insufficient evidence for a specific claim keeps the value `null` and adds an `uncertainty` entry rather than guessing. Genuine execution failure — no usable output can be formed — sets `status=failed`; even then the process exits 0 and reports to stderr. Contract keys with no home are recorded as `unmapped_contract_field`.
+
+Commands:
+
+```bash
+python3 /skills/weekly-skill/scripts/run_skill__mb6b1f5.py --case /input/case.json --output /app/output/result.json
+python3 /skills/weekly-skill/scripts/run_skill.py --case /input/case.json --output /app/output/result.json
+python3 /skills/weekly-skill/scripts/run_skill.py --input /input --work /app/work --out /app/output
+python3 /skills/weekly-skill/scripts/check_resu_m23ae70.py --case /input/case.json --result /app/output/result.json
+```
+
+## 好效果
+
+Quality is enforced mechanically rather than asserted. The checker validates `result.json` against the `output_contract` key set and types, rejects any `status` or `case_status` value outside `success / partial / insufficient_input / failed`, and confirms the step skeleton is exactly six rows with matching `plan_steps.csv` `line_count`.
+
+Evidence claims are verified, not trusted: quotes and locators in `material_documents` and `material_tables` are matched back against the source text, so a citation that does not appear in the file fails verification. Numeric fields are recomputed — cost, totals, `within_budget`, `time_conflict`, and version diffs — and compared item by item rather than copied.
+
+Output size is budgeted: `result.json` is kept compact under 21800 UTF-8 bytes and never above 22528, which also keeps the deliverable reviewable in one pass. Execution is deterministic and fully offline using only the standard library, and every stage degrades gracefully — an unwritable output directory, an absent material file, or an unparseable field still produces a well-formed, status-labelled result with the gap recorded.
+
+Local verification is reproducible: the provided sample inputs can be replayed through the entrypoints and re-checked with the self-check command, and `verification_passed` reflects only checks that actually ran against that case's own data.
+

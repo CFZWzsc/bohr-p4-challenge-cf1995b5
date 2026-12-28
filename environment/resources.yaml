@@ -1,65 +1,51 @@
-# 实验方案生成与优化技能资源清单
+# Resource entry point for the evaluator.
 skill:
-  name: lab-protocol-architect-zh
-  version: 2.0.0
+  name: bohr-experiment-plan-generate-revise
+  version: 3.0.0
   entry: SKILL.md
-  language: zh-CN
+  license: MIT
 
 runtime:
   python: ">=3.10"
-  stdlib_first: true
-  optional_guarded_packages:
-    - fitz
-    - pypdf
-    - openpyxl
-    - docx
+  packages: []
   network: false
-  deterministic: true
-  max_result_json_bytes: 22528
+  notes: "Standard library only; deterministic; always writes result.json and always exits 0."
 
 io:
-  input_dir: /input
   input_case: /input/case.json
   input_task: /input/task.md
-  work_dir: /app/work
-  output_dir: /app/output
-  output_result: /app/output/result.json
-  orchestrator: scripts/protocol_orchestrator.py
-  safe_entry: scripts/run_skill_safe.py
+  output: /app/output/result.json
+  entry_script: scripts/run_skill_safe.py
+  solver: scripts/sk_entry.py
+  checker: scripts/check_result.py
 
 bundled:
   scripts:
-    - scripts/protocol_orchestrator.py
     - scripts/run_skill_safe.py
-  modules:
-    - kernel_plan_v2/__init__.py
-    - kernel_plan_v2/schema_types.py
-    - kernel_plan_v2/source_reader.py
-    - kernel_plan_v2/doe_constraint_kernel.py
-    - kernel_plan_v2/ledger_calculator.py
-    - kernel_plan_v2/contract_finalizer.py
+    - scripts/run_skill.py
+    - scripts/sk_entry.py
+    - scripts/material_io.py
+    - scripts/check_result.py
+    - scripts/lib/case_shell.py
+    - scripts/lib/env_probe.py
   references:
-    - references/doe_rigor_rubric.md
-    - references/constraint_ledger_spec.md
-    - references/contract_epistemic_guide.md
-  samples:
-    - samples/zno_spincoat_doe_demo/case.json
-    - samples/zno_spincoat_doe_demo/task.md
-    - samples/zno_spincoat_doe_demo/facility_sop.md
-    - samples/zno_spincoat_doe_demo/pricing_contract.csv
+    - references/plan_checklist.md
+  examples:
+    - examples/demo-case/case.json
+    - examples/demo-output/result.json
 
 outputs:
-  primary: result.json
-  companions:
-    - experiment_plan_report.md
+  files:
+    - result.json
     - plan_steps.csv
     - budget_ledger.csv
-    - version_diff.csv
   multi_case_dir: cases
 
-limits:
-  max_text_files: 50
-  max_single_file_bytes: 512000
-  max_package_bytes: 2097152
-  symlinks_allowed: false
-  prepared_answers_allowed: false
+constraints:
+  text_files_max: 50
+  per_file_bytes_max: 512000
+  total_bytes_max: 2097152
+  symlinks: false
+  prepared_answers: false
+  network: false
+# workflow environment profile 20261228092058

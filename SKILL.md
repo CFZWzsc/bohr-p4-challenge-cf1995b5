@@ -1,60 +1,109 @@
 ---
-name: lab-protocol-architect-zh
-description: 面向科研实验方案生成、约束校核与多版本修订的中文专业技能。当输入提供研究目标、有限参数域、资源价格/机时排期契约及候选方案版本（/input/case.json、task.md 与同级材料）时调用，执行确定性算术预核与专家级方案综合，交付完整绑定 output_contract 且不超过 22,528 字节的 /app/output/result.json 及配套报告与 CSV 台账。完全离线、确定性、恒定退出码 0。
+name: experiment-evidence-workflow
+description: 实验方案生成技能：可执行、可核查的实验设计交付
 ---
 
-# 科研实验方案生成、校核与修订技能
+# 实验方案生成技能：可执行、可核查的实验设计交付
 
-## 定位与适用边界
+本技能面向 `/input` 中的实验案例，产出**可执行、可复核的实验方案**：可验证的假设与对照、参数域合规检查、资源与预算台账算术、带降级路径的风险触发器、版本化候选计划的字段级差异，以及离线确定性纯标准库运行。所有数值字段由脚本计算，Agent 只负责运行入口、复核与文字汇报，不手写 `result.json`。
 
-将科研目标、原始文献/SOP、有限参数区间与前瞻性资源契约转化为可排期、可复核、可执行的实验方案，并完成多版本候选方案的字段级对比与可行性裁决。
+## 入口与运行方式
 
-- **适用**：需给出可证伪假设、操作化变量、多臂对照与盲法随机化、绑定设备的步骤与参数、精确预算/机时算术、风险止损预案与待确认门控的实验规划任务。
-- **不适用**：纯文献综述、实验后统计建模、论文润色翻译、联网查实时报价或替代机构安全/伦理/设备管理正式审批。
+首选入口是 `run_skill__mb6b1f5.py`；它自动探测环境、保证写盘，并且恒定退出 0。等价入口与自检命令如下：
 
-## 三步高速执行流（首轮直奔命令，严禁探路与读源码）
-
-> **执行纪律**：禁止运行 `ls`、编写目录遍历脚本或阅读 `/skills/weekly-skill/` 下的 `.py` 源码；优先直接执行下列三步并在终验通过后立即收尾。**严禁第 1 步提前写入空壳 `result.json`**。
-
-1. **第 1 步（首轮必做）：确定性材料解析与算术预核（`inspect`）**
-   ```bash
-   python3 /skills/weekly-skill/scripts/protocol_orchestrator.py inspect --input /input --work /app/work --out /app/output
-   ```
-   自动读取 `/input/case.json`、`task.md` 及同级 `.md/.txt/.csv/.tsv/.xlsx/.docx/.pdf`（及多案例 `environment/cases/`），完成 `Decimal` 预算与机时复算、有限参数域/步长/上限/互斥裁决与版本差异比对，写出紧凑简报 `/app/work/plan_dossier.md`（≤6 KB）与 `/app/work/computed_ledger.json`，且绝不预写 `result.json`。
-2. **第 2 步：通读简报并直接写出最终交付物**
-   并行使用 `read_file` 查阅 `/app/work/plan_dossier.md` 及关键 `/input/` 原始材料（无需读取 `computed_ledger.json` 全文或 `.py` 代码），随后直接用 `write_file` 写出：
-   - `/app/output/result.json`：顶层保留 `case_id`、`status`（正常完成设为 `"answered"`）及 `output_contract` 全部键；结合领域科学逻辑充实假设、变量操作定义、多臂对照与盲法/区组随机化、重复分层与功效边界、中期停试规则、步骤排期、风险止损预案与修订论据，并严格沿用第 1 步核实的 `Decimal` 数值；
-   - `output_contract` 声明的全部路径型 `.md` 报告文件（CSV 台账可由第 3 步自动生成或同步写出）。
-3. **第 3 步：非阻断自动补全与终验（`finalize --autofix`）**
-   ```bash
-   python3 /skills/weekly-skill/scripts/protocol_orchestrator.py finalize --case /input/case.json --output /app/output/result.json --work /app/work --autofix
-   ```
-   无损保留模型撰写的全部实质字段，自动补齐遗漏契约键与路径型 `.md`/`.csv` 文件，执行七项自检与前瞻边界核查，若体积超限自动无损压缩至 `<= 22,528` 字节，恒定退出码 `0`。看到 stdout 输出 `"audit_ok": true` 后**立即停止调用工具**，直接向用户汇报简明中文结论。
-
-> 离线兜底与三态冒烟入口：`python3 /skills/weekly-skill/scripts/run_skill_safe.py --case /input/case.json --output /app/output/result.json`（缺失或空输入亦稳定输出降级 JSON 且退出码 0）。
-
-## 核心科学硬约束与状态口径
-
-| 核验维度 | 必须满足的科学标准 | 违规处置 |
-|---|---|---|
-| 假设与变量 | 每条假设写清自变量、因变量、零假设与可证伪阈值；变量标注角色、操作定义、测量法、单位与边界 | 禁止将预期猜想写成已获事实 |
-| 对照与随机化 | 必含阴性/空白对照 + 阳性基准对照 + 条件梯度或中心点重复，逐项说明排除的混杂；给出区组/随机化与盲法策略 | 仅含单一空白对照者不得判为推荐版 |
-| 有限参数域 | 严格核验 `[min, max]`、`step_size`、离散集合、硬件/安全/材料上限与 `mutual_exclusions` | 任一越界或互斥即阻断，严禁标为可行 |
-| 预算与排期 | `Decimal` 精确复算行成本与总机时；未标价项单列 `unpriced_items`；未给时长写 `null`（`duration_source="not_provided"`） | 超预算或超时间窗须列出精确差额与松弛方案 |
-| 重复、功效与停试 | 区分生物学/独立单元重复与技术重复；缺预实验方差时标明功效待统计学专家复核；预设定量止损/停试门限 | 禁止混同技术重复为独立样本 |
-| 风险与确认门控 | 每条风险含触发判据、止损规则、回退路径与升级责任人；安全、伦理、排期与采购一律标为待本地确认 | 严禁宣称已执行湿实验或已获批文报价 |
-
-- **诚实状态机**：正常求解完成一律输出 `status="answered"`（`case_status="complete"`），**绝不因常规待确认门控或已被新版本修复的旧版违约而自降为 `"partial"`**；仅当核心输入真实缺失/损坏或所有候选均存在无法调和的硬冲突时，如实输出 `"insufficient_evidence"` 或 `"partial"`。
-- **体积与路径纪律**：`/app/output/result.json` 严格 `<= 22,528` UTF-8 字节（详述写 Markdown 报告，明细放 CSV）；严禁输出宿主机绝对路径。
-
-## 渐进式参考文档与合成示例
-
-按需查阅中文规范文档（不必提前全量读取）：
-- [实验设计六维核验标准](references/doe_rigor_rubric.md) — 假设、变量、多臂对照、盲法随机化、重复功效与中期停试细则。
-- [有限参数域与算术台账规范](references/constraint_ledger_spec.md) — 参数越界/互斥判定、三版本 diff、字典序优选与 `Decimal` 算术公式。
-- [输出契约与认知诚实准则](references/contract_epistemic_guide.md) — `output_contract` 全键绑定、三态降级、前瞻边界核查与 22 KB 无损压缩。
-
-合成离线验证示例位于 `samples/zno_spincoat_doe_demo/`（纯合成材料光学示例，非官方测试案例）：
 ```bash
-python3 /skills/weekly-skill/scripts/run_skill_safe.py --case /skills/weekly-skill/samples/zno_spincoat_doe_demo/case.json --output /app/output/result.json
+# 首选（自动发现环境、保证写盘、恒定退出 0）
+python3 /skills/weekly-skill/scripts/run_skill__mb6b1f5.py --case /input/case.json --output /app/output/result.json
+
+# 等价入口
+python3 /skills/weekly-skill/scripts/run_skill.py --case /input/case.json --output /app/output/result.json
+python3 /skills/weekly-skill/scripts/run_skill.py --input /input --work /app/work --out /app/output
+
+# 自检
+python3 /skills/weekly-skill/scripts/check_resu_m23ae70.py --case /input/case.json --result /app/output/result.json
 ```
+
+支持的输入形式：`--case /input/case.json` 单案例文件；`--case /input` 或 `--input /input` 的目录形式（目录内为 `case.json` 或 `input.json`）；多案例场景下的 `environment/cases/<CASE>/input.json`，含 `interface-example*` 一类接口样例。材料文件（`protocol.md`、`*.txt`、`*.csv`、`*.tsv`、`*.xlsx`、`*.docx`、`*.pdf`）从案例所在目录读取，并落入 `material_documents` 与 `material_tables` 以供溯源。
+
+输出：`/app/output/result.json`、`/app/output/plan_steps.csv`、`/app/output/budget_ledger.csv`；多案例时另生成 `<out>/cases/<case_id>.json`。若输出目录不可写，脚本仍以退出码 0 结束，错误信息写至 stderr。
+
+## 分工边界
+
+- 脚本负责写 `result.json`、`plan_steps.csv`、`budget_ledger.csv` 与 `cases/<case_id>.json`，并计算一切数值字段：成本、合计、`within_budget`、`time_conflict`、时长、版本差异；脚本同时产出 verification 列表与 `verification_passed`。
+- Agent 负责调用入口脚本，**不得**手写 `result.json`；可补充假设与对照的领域性文字，但不得改动已核验的数值。
+- Agent 需人工复核 `plan_steps.csv` 与 `budget_ledger.csv`；存在 `multi_case` 时逐个确认每个案例已完成；最终只通过正文汇报，不改写机器字段。
+
+## 处理流程（九段，按序执行）
+
+1. **定位目标**：从 `objective/research_goal/goal/question` 读取案例目标，并记录字段路径到 `goal_source`。
+2. **归一化参数域与变量**：参数域统一为 `min/max/values/unit/default/source`；变量统一为 role、操作化定义、测量方法、单位、取值范围。
+3. **版本差异**：按版本号对 `candidate_plans/plans/versions` 排序，做字段级 diff 写入 `revision`；若无候选计划则 `revision.status=no_prior_version`。
+4. **假设与读出**：由因变量派生假设（每个含变量、比较、可否证的判据，含原假设）以及 `readout_criteria` 与验收规则。
+5. **固定六步骨架**：依次输出准备、随机化/区组、对照+处理执行、仪器设置/校准、测量、读出与质量控制；时长只取自案例明示的设备时间，否则为 `null` 且 `duration_source=not_provided`。
+6. **预算与资源台账**：`line_cost = quantity × unit_price`，`total_cost = Σ line_cost`；未定价条目单独列出且不计入合计；与 `budget_limit`、`time_window_h` 比较后置 `within_budget` 与 `time_conflict`。
+7. **风险与确认项**：每条风险给出 trigger、stop-loss 规则与 downgrade path；就安全、伦理、排期、供应商交期、统计功效分别生成待确认项。
+8. **核对清单与契约回填**：生成 `validation_checklist`，回填 `output_contract` 中每个顶级键；无法映射的键以 `unmapped_contract_field` 记入 `contract_notes`。
+9. **核验**：确认退出码 0 且 `result.json` 可解析，全部 verification 条目通过，数值与案例及材料文件逐项回查；存在 `multi_case` 时打开 `cases/<case_id>.json` 复核。
+
+## result.json 结构契约
+
+`output_contract` 要求的顶级键为 `plan`、`hypotheses`、`steps`、`risks`、`revision`、`budget`，必须全部存在且类型正确。状态枚举固定为 `success / partial / insufficient_input / failed`，`status` 与 `case_status` 语义一致。
+
+```json
+{
+  "case_id": "…",
+  "status": "success",
+  "case_status": "success",
+  "goal_source": "…",
+  "result": {
+    "research_question": null,
+    "hypotheses": [{"variable": "…", "comparison": "…", "falsification_criteria": "…"}],
+    "variables": [{"role": "…", "operational_definition": "…", "measurement_method": "…", "unit": "…", "range": "…"}],
+    "controls": [{"…": "说明其排除的混杂因素"}],
+    "steps": [{"name": "…", "duration": null, "duration_source": "not_provided", "outputs": ["…"]}],
+    "parameters": [{"min": 0, "max": 0, "values": [], "unit": "…", "default": null, "source": "…"}],
+    "resources": [{"quantity": 0, "unit_price": 0, "line_cost": 0, "source": "…"}],
+    "readout_criteria": {"primary_metric": "…", "acceptance_rule": "…"},
+    "risks": [{"trigger": "…", "stop_loss_rule": "…", "downgrade_path": "…"}],
+    "confirmations": ["…"],
+    "revision": {"status": "no_prior_version", "versions": [], "diffs": []},
+    "budget": {"line_cost": 0, "total_cost": 0, "unpriced_items": [], "within_budget": true, "time_conflict": false, "time_window_h": null},
+    "validation_checklist": ["…"],
+    "plan": {}
+  },
+  "evidence": {"case_file": "…", "case_sha256": "…", "source_paths": {}, "rules_version": "…"},
+  "verification": [],
+  "verification_passed": true,
+  "uncertainty": [],
+  "errors": [],
+  "stats": {},
+  "contract_notes": [],
+  "material_documents": [],
+  "material_tables": [],
+  "multi_case": []
+}
+```
+
+## 数值与枚举约束
+
+- 状态字面量只能是 `success / partial / insufficient_input / failed`；`case_status` 与之同义。
+- 步骤骨架固定六步且顺序不变，`plan_steps.csv` 的 `line_count` 固定为 6。
+- 参数取值不得越出案例给定的 min/max/values；越界须拦截并给出理由。
+- `line_cost = quantity × unit_price`，`total_cost = Σ line_cost`；未定价条目计入 `unpriced_items` 而不计入 `total_cost`。
+- 缺时长的步骤写 `null`，并置 `duration_source=not_provided`；无候选计划时 `revision.status=no_prior_version`。
+- 输出中不得出现 `__pycache__`，结果须确定性可复现。
+- `result.json` 体积控制在 21800 UTF-8 字节以内，绝不超过 22528 字节。
+
+## 质量与安全底线
+
+每个假设必须写明变量、比较与可否证判据；每个对照必须说明排除何种混杂因素；每个步骤需带 `duration_source` 与 outputs。资源数量与单价须可溯源至 `resources/materials/equipment/inventory`、案例或材料文件。风险条目缺 trigger、止损或降级路径均视为不完整。安全、伦理、排期、交期与统计功效一律标为待确认，不得代为批准。
+
+缺失事实保留 `null` 并同时记入 `uncertainty` 与 `contract_notes`；不得虚构设备、价格、样本量、审批或测量读数。本技能不联网，不引用供应商报价或最新文献，也不能替代伦理与安全审批或统计学家的功效分析。
+
+## 异常处置
+
+输入缺失、字段无法解析或关键事实不足时，脚本仍退出 0，以 `insufficient_input` 或 `partial` 标注，并把缺口写进 `uncertainty`、`errors` 与 `contract_notes`；仅在无法形成任何可用输出时使用 `status=failed`。契约中找不到落点的键，用字面量 `unmapped_contract_field` 记录，供人工补齐。
+
+## 复核与汇报
+
+跑完入口后确认退出码为 0、`result.json` 可解析、全部 verification 条目通过，并对成本、合计、预算判定、时长与版本差异逐项回查案例与材料；`multi_case` 存在时逐个打开 `cases/<case_id>.json` 核对。最终结论在回复正文中以自然语言说明：状态、假设与对照、版本差异、预算是否在限、待确认项，以及任何缺口。

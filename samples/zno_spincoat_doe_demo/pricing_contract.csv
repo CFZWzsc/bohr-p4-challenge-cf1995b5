@@ -1,7 +1,0 @@
-item,kind,quantity,unit,unit_price,hours,availability,notes
-硼硅酸盐光学玻璃基底（25x25 mm）,consumable,24,片,12.5,,prospective_in_stock,含空白与余量片
-二水合醋酸锌溶胶前驱体套装（含稳定剂）,consumable,2,套,185.0,,prospective_in_stock,每套可覆盖12片旋涂
-KW-4B 台式匀胶机（洁净室机时）,equipment,4,机时,110.0,4.0,prospective_bookable,前瞻机时费率非正式报价
-GSL-1100X 管式退火炉（洁净室机时）,equipment,5,机时,80.0,5.0,prospective_bookable,含升温保温与自然冷却
-UV-Vis 与霍尔效应表征机时,equipment,3,机时,60.0,3.0,prospective_bookable,双仪器串联预约
-公用管网高纯吹扫氮气（未单列计价）,consumable,1,批,,,facility_shared_unpriced,公共设施不单列计价不可估造
