@@ -1,51 +1,56 @@
-# Resource entry point for the evaluator.
 skill:
-  name: bohr-experiment-plan-generate-revise
-  version: 3.0.0
+  name: exp-protocol-doe-optimizer
+  version: 1.0.0
   entry: SKILL.md
   license: MIT
 
 runtime:
   python: ">=3.10"
-  packages: []
+  offline: true
   network: false
-  notes: "Standard library only; deterministic; always writes result.json and always exits 0."
+  optional_packages:
+    - pymupdf
+    - pypdf
+    - openpyxl
+    - python-docx
+    - pyyaml
+    - pandas
+  fallback: "All optional parsers are guarded via try/except ImportError with pure-stdlib fallbacks."
 
-io:
-  input_case: /input/case.json
-  input_task: /input/task.md
-  output: /app/output/result.json
-  entry_script: scripts/run_skill_safe.py
-  solver: scripts/sk_entry.py
-  checker: scripts/check_result.py
+paths:
+  input_dir: /input
+  case_json: /input/case.json
+  task_md: /input/task.md
+  work_dir: /app/work
+  output_dir: /app/output
+  result_json: /app/output/result.json
+
+entry_cli: scripts/run_skill.py
+
+artifacts:
+  work:
+    - protocol_brief.md
+    - ingested_facts.json
+  output:
+    - result.json
+    - version_comparison.csv
+    - resource_budget.csv
+    - protocol_report.md
 
 bundled:
   scripts:
-    - scripts/run_skill_safe.py
     - scripts/run_skill.py
-    - scripts/sk_entry.py
-    - scripts/material_io.py
-    - scripts/check_result.py
-    - scripts/lib/case_shell.py
-    - scripts/lib/env_probe.py
+    - scripts/doe_protocol_studio/__init__.py
+    - scripts/doe_protocol_studio/source_ingestor.py
+    - scripts/doe_protocol_studio/constraint_arithmetic.py
+    - scripts/doe_protocol_studio/arrive_consort_auditor.py
+    - scripts/doe_protocol_studio/contract_compiler.py
+    - scripts/doe_protocol_studio/selftest_runner.py
   references:
-    - references/plan_checklist.md
+    - references/arrive_consort_rules.md
+    - references/prospective_contract_schema.md
   examples:
-    - examples/demo-case/case.json
-    - examples/demo-output/result.json
-
-outputs:
-  files:
-    - result.json
-    - plan_steps.csv
-    - budget_ledger.csv
-  multi_case_dir: cases
-
-constraints:
-  text_files_max: 50
-  per_file_bytes_max: 512000
-  total_bytes_max: 2097152
-  symlinks: false
-  prepared_answers: false
-  network: false
-# workflow environment profile 20261228092058
+    - examples/photocatalyst_reactor_doe/case.json
+    - examples/photocatalyst_reactor_doe/task.md
+    - examples/photocatalyst_reactor_doe/reactor_booking_contract.csv
+    - examples/photocatalyst_reactor_doe/photocatalyst_source_notes.md

@@ -1,51 +1,21 @@
-## 好任务
+# 作品提交说明：前瞻性实验方案因子设计与算术优化套件（`exp-protocol-doe-optimizer`）
 
-This Skill converts an experimental case description into an executable, auditable experiment plan. It targets research designs that must be justified on paper before any bench or field work: hypothesis formulation, control design, parameter-domain compliance, resource and budget arithmetic, risk triggers with downgrade paths, and versioned diffing of candidate plans.
+## 一、好任务：为何实验方案生成与迭代需要专用工程化约束
 
-Typical inputs live under `/input`: a `case.json` (or `input.json`) carrying `objective`/`research_goal`/`goal`, variables, candidate parameter ranges, candidate plans or versions, `budget_limit`, `time_window_h`, and a required `output_contract` listing top-level result keys. Supporting materials — `protocol.md`, `*.txt`, `*.csv`, `*.tsv`, `*.xlsx`, `*.docx`, `*.pdf` — are read from the case directory and surfaced in `material_documents` and `material_tables` so every quoted fact is traceable to a file and a locator.
+科研立项从科学问题走向台面操作时，常规通用对话往往停留在“样品准备—设置对照—检测分析”的模板层面，存在四类高频断层：一是忽视实际设备量程与离散参数步长，给出不可执行的设定值；二是面对多版本候选方案与互斥安全条件时，缺乏逐项十进制费用与机时核算，难以给出可复算的淘汰依据；三是缺少 ARRIVE 2.0 / CONSORT 2025 所要求的完整对照链、盲法随机化与统计分析前瞻规范；四是容易混淆“前瞻性规划合同”与“已完成的湿实验测定、真实供应商报价或机构安全伦理批件”。本作品聚焦真实科研材料驱动的多版本实验方案生成、算术裁剪与前瞻合规核验。
 
-Expected deliverables are `result.json` conforming to `output_contract` (top-level keys `plan`, `hypotheses`, `steps`, `risks`, `revision`, `budget` all present and correctly typed), plus `plan_steps.csv` with a fixed six-row step skeleton and `budget_ledger.csv` with per-line cost arithmetic. Multi-case inputs additionally produce `<out>/cases/<case_id>.json`.
+## 二、好作品：五模块干净室架构与三步人机协同闭环
 
-Out of scope: the Skill is offline and deterministic. It does not fetch vendor quotes or current literature, does not perform statistical power analysis, and does not substitute for safety or ethics approval — those are emitted as pending confirmations only. Missing device durations, prices, sample sizes, or approvals are never invented; they stay `null` and are recorded in `uncertainty` and `contract_notes`.
+本 Skill 采用全新五模块面向对象与规则表驱动架构（`scripts/doe_protocol_studio/` + 轻量入口 `scripts/run_skill.py`），零网络依赖，所有可选第三方文档解析库均采用 `try/except ImportError` 防护并提供纯标准库回退：
 
-The value is auditability: every number in the deliverable is recomputed by code and re-checkable against the case file, so a plan can be reviewed line by line before resources are committed.
+1. **多源事实摄取引擎（`source_ingestor.py`）**：统一读取 `case.json`、`task.md` 及 `.md/.txt/.csv/.tsv/.json/.yaml/.pdf/.xlsx/.docx` 真实附件，自动抽取研究目标、有限参数域、前瞻性资源与预约价目表、多版本候选方案，输出 `/app/work/ingested_facts.json` 与紧凑摘要 `/app/work/protocol_brief.md`。
+2. **精确十进制约束算术引擎（`constraint_arithmetic.py`）**：基于 `Decimal` 对全部候选版本执行连续界、步长网格、离散允许集、互斥组合、库存上限、机时窗口与总预算的逐项校验，生成 `v1 -> v2 -> v3` 字段级修订差异矩阵与可行版本证明。
+3. **ARRIVE 2.0 / CONSORT 2025 与前瞻诚实性审计器（`arrive_consort_auditor.py`）**：规则表驱动核查可证伪假设、变量操作定义、阴性/阳性/梯度对照与混杂排除映射、随机化/盲法/功效元素、SAMPL 统计计划、定量风险止损与降级路径，并主动拦截捏造实测结果、虚构报价确认与冒充安全伦理已获批等违规表述。
+4. **无损契约编译器（`contract_compiler.py`）**：非破坏性回填 `output_contract` 全部键与 `case_id`，输出 `result.json`、`version_comparison.csv`、`resource_budget.csv` 与 `protocol_report.md`，并通过分级无损压缩确保 `result.json <= 21,500 B` 且零丢失定位引文与核验结论。
+5. **对抗离线自测套件（`selftest_runner.py`）**：独立覆盖正常三版本光催化产氢示例、缺失输入、空 JSON、约束冲突与前瞻诚实性陷阱，以及超 26 KB 载荷无损压缩五类场景。
 
-## 好作品
+## 三、好效果：可复算、可复核、可迁移的稳定增益
 
-`SKILL.md` defines the nine-stage pipeline, the output schema, the status enum, and the division of labour: the Agent runs entrypoints and reports in prose, and must never hand-write `result.json`.
-
-The Python scripts carry the work:
-
-- `scripts/run_skill__mb6b1f5.py` — preferred entrypoint. Probes the environment, guarantees writing outputs, and always exits 0.
-- `scripts/run_skill.py` — equivalent driver supporting both `--case` and `--input`/`--work`/`--out` forms.
-- `scripts/lib/case_shell_m0af5a0.py` — case discovery and normalization (single case, directory, or `environment/cases/<CASE>/input.json`), field-path tracking into `goal_source`.
-- `scripts/lib/env_probe_m262605.py` — runtime environment detection and output-directory writability checks.
-- `scripts/material_i_m65f6e1.py` — material ingestion for documents and tables, producing traceable locators.
-- `scripts/sk_entry_m9096ae.py` — stage orchestration across the nine pipeline steps.
-- `scripts/check_resu_m23ae70.py` — contract self-check: schema validation, enum validation, and `output_contract` key coverage.
-
-`references` holds the rule definitions the scripts apply — the fixed six-step skeleton and ordering, parameter-domain normalization, and the risk/confirmation taxonomy.
-
-Pipeline stages: locate the goal, normalize parameter domains and variables, diff candidate plan versions into `revision` (or set `no_prior_version`), derive falsifiable hypotheses and `readout_criteria`, emit the six fixed steps with `duration_source`, compute `line_cost = quantity × unit_price` and `total_cost = Σ line_cost`, compare to `budget_limit` and `time_window_h` for `within_budget`/`time_conflict`, attach trigger/stop-loss/downgrade risk records and confirmations, backfill `output_contract` keys, then run verification.
-
-Runtime distinguishes three failure classes. Missing materials or unparseable fields yield `insufficient_input` or `partial`, with gaps written to `uncertainty`, `errors`, and `contract_notes`. Insufficient evidence for a specific claim keeps the value `null` and adds an `uncertainty` entry rather than guessing. Genuine execution failure — no usable output can be formed — sets `status=failed`; even then the process exits 0 and reports to stderr. Contract keys with no home are recorded as `unmapped_contract_field`.
-
-Commands:
-
-```bash
-python3 /skills/weekly-skill/scripts/run_skill__mb6b1f5.py --case /input/case.json --output /app/output/result.json
-python3 /skills/weekly-skill/scripts/run_skill.py --case /input/case.json --output /app/output/result.json
-python3 /skills/weekly-skill/scripts/run_skill.py --input /input --work /app/work --out /app/output
-python3 /skills/weekly-skill/scripts/check_resu_m23ae70.py --case /input/case.json --result /app/output/result.json
-```
-
-## 好效果
-
-Quality is enforced mechanically rather than asserted. The checker validates `result.json` against the `output_contract` key set and types, rejects any `status` or `case_status` value outside `success / partial / insufficient_input / failed`, and confirms the step skeleton is exactly six rows with matching `plan_steps.csv` `line_count`.
-
-Evidence claims are verified, not trusted: quotes and locators in `material_documents` and `material_tables` are matched back against the source text, so a citation that does not appear in the file fails verification. Numeric fields are recomputed — cost, totals, `within_budget`, `time_conflict`, and version diffs — and compared item by item rather than copied.
-
-Output size is budgeted: `result.json` is kept compact under 21800 UTF-8 bytes and never above 22528, which also keeps the deliverable reviewable in one pass. Execution is deterministic and fully offline using only the standard library, and every stage degrades gracefully — an unwritable output directory, an absent material file, or an unparseable field still produces a well-formed, status-labelled result with the gap recorded.
-
-Local verification is reproducible: the provided sample inputs can be replayed through the entrypoints and re-checked with the self-check command, and `verification_passed` reflects only checks that actually ran against that case's own data.
-
+- **可排期与可复算**：所有行费用、预约机时、预算余量与版本演进差值均留存 `Decimal` 算式与源文件行/页定位锚点，第二位科研人员可独立复算。
+- **科学严谨且边界诚实**：将 ARRIVE 2.0 / CONSORT 2025 随机化、盲法、对照链和 SAMPL 报告要求前移至方案设计期，明确区分 `reported / not_reported / not_applicable` 三态，未定价耗材与待确认安全/伦理/预约/功效项均显式留痕，杜绝编造。
+- **稳健交付与高复用性**：内置独立光催化产氢三版本 DoE 示例（`examples/photocatalyst_reactor_doe/`）及两份可直接复用的规则参考文档；CLI 标准输出严格控制在 2 KB 内，异常与缺失输入均稳定产出结构化降级报告。

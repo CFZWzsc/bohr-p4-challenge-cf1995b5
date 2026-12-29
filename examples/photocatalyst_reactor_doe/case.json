@@ -1,0 +1,159 @@
+{
+  "case_id": "demo-photocatalyst-h2-doe",
+  "objective": "在 10 小时前瞻性预约机时与 1800 元预算边界内，设计并迭代 g-C3N4/Ni2P 连续流光催化产氢体系的因子对比方案，比较不同空穴牺牲剂与助催化剂负载水平对产氢速率的影响。",
+  "finite_parameter_domains": [
+    {
+      "name": "catalyst_mass_mg",
+      "unit": "mg",
+      "min": 10,
+      "max": 50,
+      "step": 5,
+      "default": 30,
+      "equipment_ceiling": 50,
+      "source": "photocatalyst_source_notes.md#Sec2"
+    },
+    {
+      "name": "ni2p_loading_wt_pct",
+      "unit": "wt%",
+      "allowed_values": [0.5, 1.0, 2.0, 4.0],
+      "default": 1.0,
+      "source": "photocatalyst_source_notes.md#Sec2"
+    },
+    {
+      "name": "led_irradiance_mw_cm2",
+      "unit": "mW/cm2",
+      "min": 50,
+      "max": 150,
+      "step": 25,
+      "default": 100,
+      "equipment_ceiling": 150,
+      "source": "photocatalyst_source_notes.md#Sec2"
+    },
+    {
+      "name": "sacrificial_agent",
+      "unit": null,
+      "allowed_values": ["TEOA_10vol%", "LacticAcid_10vol%"],
+      "default": "TEOA_10vol%",
+      "source": "photocatalyst_source_notes.md#Sec2"
+    },
+    {
+      "name": "irradiation_time_h",
+      "unit": "h",
+      "min": 2,
+      "max": 6,
+      "step": 1,
+      "default": 3,
+      "source": "photocatalyst_source_notes.md#Sec2"
+    }
+  ],
+  "variables": [
+    {
+      "name": "sacrificial_agent",
+      "role": "independent",
+      "unit": null,
+      "operational_definition": "10 vol% aqueous hole scavenger freshly prepared in deionized water (TEOA vs Lactic Acid).",
+      "measurement": "Volumetric dosing log verified by analytical balance."
+    },
+    {
+      "name": "ni2p_loading_wt_pct",
+      "role": "independent",
+      "unit": "wt%",
+      "operational_definition": "Nominal Ni2P co-catalyst mass fraction on g-C3N4 support from pre-synthesized stock lots.",
+      "measurement": "Batch lot certificate and ICP-OES pre-check reference."
+    },
+    {
+      "name": "h2_evolution_rate",
+      "role": "dependent",
+      "unit": "mmol/g/h",
+      "operational_definition": "Steady-state photocatalytic H2 production normalized to dry catalyst mass and irradiation time.",
+      "measurement": "Online GC-TCD calibrated with certified H2/Ar gas standard every 60 min."
+    },
+    {
+      "name": "reactor_bath_temp_c",
+      "role": "controlled",
+      "unit": "C",
+      "operational_definition": "Circulating chiller jacket temperature held constant at 20.0 +/- 0.5 C.",
+      "measurement": "Pt100 inline thermal probe logged at 1 min intervals."
+    }
+  ],
+  "candidate_plans": [
+    {
+      "version_id": "v1",
+      "label": "Initial high-mass serial screening draft",
+      "parameters": {
+        "catalyst_mass_mg": 60,
+        "ni2p_loading_wt_pct": 2.0,
+        "led_irradiance_mw_cm2": 125,
+        "sacrificial_agent": "TEOA_10vol%",
+        "irradiation_time_h": 6
+      },
+      "replicates": 4,
+      "runs": 8,
+      "booking_hours": 11.5,
+      "parallel_channels": 1,
+      "notes": "Serial single-channel run with oversized catalyst mass exceeding quartz optical depth and booking limit."
+    },
+    {
+      "version_id": "v2",
+      "label": "Dual-channel high-irradiance compression draft",
+      "parameters": {
+        "catalyst_mass_mg": 30,
+        "ni2p_loading_wt_pct": 1.0,
+        "led_irradiance_mw_cm2": 150,
+        "sacrificial_agent": "TEOA_10vol%",
+        "irradiation_time_h": 4
+      },
+      "replicates": 3,
+      "runs": 6,
+      "booking_hours": 8.5,
+      "parallel_channels": 2,
+      "notes": "Switches to dual-cell manifold within budget/time but combines TEOA with 150 mW/cm2 irradiance."
+    },
+    {
+      "version_id": "v3",
+      "label": "Validated dual-channel feasible release",
+      "parameters": {
+        "catalyst_mass_mg": 30,
+        "ni2p_loading_wt_pct": 1.0,
+        "led_irradiance_mw_cm2": 100,
+        "sacrificial_agent": "TEOA_10vol%",
+        "irradiation_time_h": 3
+      },
+      "replicates": 3,
+      "runs": 6,
+      "booking_hours": 8.0,
+      "parallel_channels": 2,
+      "notes": "Eliminates TEOA high-irradiance foaming exclusion while keeping n=3 replicates inside 10 h and 1800 CNY."
+    }
+  ],
+  "constraints": {
+    "budget_limit": 1800,
+    "currency": "CNY",
+    "time_window_h": 10.0,
+    "min_replicates": 3,
+    "max_runs": 10,
+    "mutual_exclusions": [
+      {
+        "when": {
+          "sacrificial_agent": "TEOA_10vol%",
+          "led_irradiance_mw_cm2": 150
+        },
+        "reason": "TEOA above 125 mW/cm2 triggers foaming and quartz window fouling per reactor manual Sec 3.2."
+      }
+    ]
+  },
+  "output_contract": {
+    "plan": "object",
+    "hypotheses": "array",
+    "variables": "array",
+    "controls": "array",
+    "steps": "array",
+    "parameters": "array",
+    "resources": "array",
+    "budget": "object",
+    "revision": "object",
+    "risks": "array",
+    "confirmations": "array",
+    "readout_criteria": "object"
+  }
+}

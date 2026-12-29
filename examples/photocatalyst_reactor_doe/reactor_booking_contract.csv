@@ -1,0 +1,8 @@
+item_id,name,category,unit,quantity,hours,unit_price,max_booking_hours,available_stock,substitutable,equipment_model,spec_range
+CAT-01,g-C3N4/Ni2P_Catalyst_Powder,reagent,mg,200,,0.80,,300,false,Batch-CN-2026A,0.5-4.0 wt% Ni2P
+SAC-01,Triethanolamine_TEOA_AR,reagent,mL,100,,0.90,,500,true,AR-99pct,10 vol% aqueous
+SAC-02,Lactic_Acid_AR,reagent,mL,100,,0.70,,500,true,AR-85pct,10 vol% aqueous
+CON-01,Quartz_Viton_O_Rings,consumable,pcs,12,,15.00,,40,true,KF25-Viton,Chemical-resistant
+GAS-01,HighPurity_Argon_Purge,consumable,L,40,,2.50,,120,false,Ar-99.999pct,0.2 MPa regulated
+EQ-01,DualCell_LED_Photoreactor_GC_Line,equipment,h,1,8.0,110.00,10.0,,false,SolarLED-DualQ2+GC7920,50-150 mW/cm2 / TCD 5A
+STD-01,Internal_H2_Calibration_Cylinder,consumable,cylinder,1,,,,2,false,1pct-H2-in-Ar,Certified calibration gas
