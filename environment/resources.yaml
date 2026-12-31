@@ -29,6 +29,15 @@ entry_cli: scripts/run_skill.py
 
 artifacts:
   work:
+    - optexp_v4_index.json
+    - optexp_v4_brief.json
+    - optexp_v4_domains.json
+    - optexp_v4_versions.json
+    - optexp_v4_design.json
+    - optexp_v4_evidence.json
+    - optexp_v4_synth_core.json
+    - optexp_v4_synth_plan.json
+    - optexp_v4_protocol.md
     - protocol_brief.md
     - ingested_facts.json
   output:
@@ -36,6 +45,7 @@ artifacts:
     - version_comparison.csv
     - resource_budget.csv
     - protocol_report.md
+    - protocol_refinement_rationale.md
 
 bundled:
   scripts:
@@ -46,6 +56,7 @@ bundled:
     - scripts/doe_protocol_studio/arrive_consort_auditor.py
     - scripts/doe_protocol_studio/contract_compiler.py
     - scripts/doe_protocol_studio/selftest_runner.py
+    - scripts/doe_protocol_studio/split_turn_bridge.py
   references:
     - references/arrive_consort_rules.md
     - references/prospective_contract_schema.md

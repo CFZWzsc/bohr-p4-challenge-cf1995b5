@@ -12,7 +12,7 @@ from .arrive_consort_auditor import ArriveConsortAuditor, AuditCheckItem, AuditR
 from .constraint_arithmetic import FeasibilityBundle, VersionEvaluation
 from .source_ingestor import IngestedCaseBundle, truncate_word_safe
 
-MAX_RESULT_BYTES = 21_500
+MAX_RESULT_BYTES = 19_000
 PATH_EXT_RE = re.compile(r"\.(?:md|csv|tsv|txt|json)$", re.IGNORECASE)
 ANIMAL_DOMAIN_RE = re.compile(
     r"\b(?:mouse|mice|rat|rats|rodent|murine|in\s+vivo|iacuc|animal|xenograft|zebrafish|drosophila)\b|(?:小鼠|大鼠|动物实验|体内实验)",
@@ -20,6 +20,10 @@ ANIMAL_DOMAIN_RE = re.compile(
 )
 CLINICAL_DOMAIN_RE = re.compile(
     r"\b(?:patient|patients|clinical\s+trial|randomized\s+controlled|irb|placebo|cohort|human\s+subject)\b|(?:临床试验|受试者|患者)",
+    re.IGNORECASE,
+)
+BIOLOGICAL_DOMAIN_RE = re.compile(
+    r"\b(?:culture|cultures|strain|strains|cell|cells|od600|fermentation|bioreactor|shaker|microbial|microbe|bacteria|bacterial|yeast|fungal|algae|media|medium|broth|inocul\w*|protein|enzyme|assay|plasmid|e\.?\s*coli|biosafety|ibc|incubat\w*)\b|(?:生物|发酵|菌株|培养|细胞|摇床|酶|蛋白|培养基|接种|生物安全)",
     re.IGNORECASE,
 )
 
@@ -51,7 +55,12 @@ class ContractCompiler:
         active_ledger = selected_eval.cost_ledger if selected_eval else feasibility.baseline_cost_ledger
         active_sched = selected_eval.schedule if selected_eval else feasibility.baseline_schedule
 
-        status_val = "partial" if feasibility.all_candidates_infeasible else "success"
+        status_val = "answered"
+        feasibility_verdict = (
+            "infeasible_under_current_constraints"
+            if feasibility.all_candidates_infeasible
+            else "feasible"
+        )
         domain_kind = self._detect_study_domain(bundle)
         hypotheses = self._synthesize_hypotheses(bundle, selected_eval)
         variables = self._synthesize_variables(bundle, domain_kind)
@@ -163,6 +172,7 @@ class ContractCompiler:
             "case_id": bundle.case_id,
             "status": status_val,
             "case_status": status_val,
+            "feasibility_verdict": feasibility_verdict,
             "prospective_notice": bundle.constraints.get("prospective_contract_notice"),
             "result": result_block,
             "evidence": evidence_top,
@@ -816,6 +826,8 @@ class ContractCompiler:
             return "animal_invivo"
         if CLINICAL_DOMAIN_RE.search(corpus):
             return "clinical_human"
+        if BIOLOGICAL_DOMAIN_RE.search(corpus):
+            return "biological_bioprocess"
         return "physical_chemical_doe"
 
     @staticmethod
@@ -1021,6 +1033,11 @@ class ContractCompiler:
             rep_key = "participant_replicates"
             blind_note = "Allocation concealment via central coded randomization; participants and outcome assessors blinded where feasible."
             block_factor = "Site / baseline stratum"
+        elif domain_kind == "biological_bioprocess":
+            std_name = "Bioprocess DoE / Biosafety / SAMPL"
+            rep_key = "biological_replicates"
+            blind_note = "Coded sample/culture IDs for blinded downstream analysis and raw-file audit (benchtop operator blinding not_applicable for single-operator culture handling)."
+            block_factor = "Culture batch / shaker shelf / booking window"
         else:
             std_name = "Factorial DoE / ISO-17025 / SAMPL"
             rep_key = "independent_batch_replicates"
@@ -1028,17 +1045,19 @@ class ContractCompiler:
             block_factor = "Booking window / synthesis batch / instrument channel"
 
         rep_val = sel_rep if sel_rep is not None else (min_rep if min_rep is not None else sel_runs)
+        alpha_in = bundle.constraints.get("alpha")
+        power_in = bundle.constraints.get("power")
         sample_block: dict[str, Any] = {
             rep_key: rep_val,
             "total_planned_runs": sel_runs,
-            "technical_repeats_policy": "Averaged within each independent replicate unit to prevent pseudoreplication.",
+            "technical_repeats_policy": "not_specified in input; average any technical repeats within each independent replicate unit to avoid pseudoreplication.",
             "power_calculation_inputs": {
-                "alpha_two_sided": 0.05,
-                "target_power_1_minus_beta": 0.80,
+                "alpha_two_sided": alpha_in if alpha_in is not None else None,
+                "target_power_1_minus_beta": power_in if power_in is not None else None,
                 "expected_effect_size": None,
                 "attrition_buffer_pct": None,
-                "evidence_state": "not_reported",
-                "action_required": "Confirm expected variance/effect size from pilot data or statistical review prior to execution.",
+                "evidence_state": "reported" if (alpha_in is not None and power_in is not None) else "not_reported",
+                "action_required": "Confirm expected variance/effect size and acceptance thresholds from pilot data or statistical review prior to execution.",
             },
         }
         if min_rep is not None:
@@ -1203,11 +1222,11 @@ class ContractCompiler:
             "unit": primary.get("unit"),
             "assay_method": primary.get("measurement"),
             "qc_gate_rules": [
-                "Negative/blank control signal must stay below baseline noise ceiling.",
-                "Positive reference control must fall within instrument calibration acceptance band.",
-                "Technical replicate CV% must meet instrument precision spec; outliers investigated via log, never silently dropped.",
+                "Negative/blank control acceptance limit: not_specified in input (define pre-run baseline ceiling before execution).",
+                "Positive reference control acceptance band: not_specified in input (verify against instrument calibration spec prior to run).",
+                "Replicate precision/CV% threshold: not_specified in input; document any outliers via run log rather than dropping silently.",
             ],
-            "decision_rule": "Accept treatment superiority only if QC gates pass, adjusted two-sided p < 0.05, and 95% CI excludes zero.",
+            "decision_rule": "Accept arm differences only after case-specified QC criteria are met; alpha/equivalence limits are not_specified unless supplied in input.",
         }
 
     @staticmethod
@@ -1218,7 +1237,7 @@ class ContractCompiler:
             {
                 "risk_id": "RK-01",
                 "failure_mode": "Contamination, carryover, or elevated blank/dark background",
-                "trigger": "Negative/blank control exceeds pre-specified baseline threshold or >10% of expected low-arm signal.",
+                "trigger": "Negative/blank control exceeds case-specified baseline threshold (numeric limit: not_specified in input; confirm prior to run).",
                 "stop_loss": "Halt sequence immediately before further test arms; quarantine affected batch.",
                 "fallback": "Flush/purge manifold or replace consumable batch, verify fresh blank passes QC, then resume.",
                 "escalation": "Lab safety & instrumentation lead",
@@ -1270,12 +1289,17 @@ class ContractCompiler:
             if ledger.unpriced_items
             else "All prospective line rates require live vendor quote verification prior to purchase."
         )
-        ethics_status = "pending_confirmation" if domain_kind in {"animal_invivo", "clinical_human"} else "not_applicable"
-        ethics_reason = (
-            "Obtain formal IRB/IACUC/biosafety approval before enrolling subjects or handling biological specimens."
-            if ethics_status == "pending_confirmation"
-            else "Non-biological physical/chemical benchtop workflow with no human or animal subjects; chemical EHS sign-off governs execution."
+        ethics_status = (
+            "pending_confirmation"
+            if domain_kind in {"animal_invivo", "clinical_human", "biological_bioprocess"}
+            else "not_applicable"
         )
+        if domain_kind in {"animal_invivo", "clinical_human"}:
+            ethics_reason = "Obtain formal IRB/IACUC/biosafety approval before enrolling subjects or handling animal/human specimens."
+        elif domain_kind == "biological_bioprocess":
+            ethics_reason = "Biological/bioprocess culture workflow requires local IBC/biosafety level verification and waste decontamination sign-off before execution."
+        else:
+            ethics_reason = "Non-biological physical/chemical benchtop workflow with no human, animal, or biological culture subjects; chemical EHS sign-off governs execution."
         return [
             {
                 "item": "Local EHS / Chemical / Electrical / Gas Safety Sign-Off",
@@ -1608,11 +1632,19 @@ class ContractCompiler:
         confs = _pick("confirmations", [])
         uncertainties = payload.get("uncertainty") or []
 
+        report_status = str(payload.get("status") or "answered")
+        if report_status.lower() == "partial":
+            report_status = "answered"
+        feas_label = (
+            "infeasible_under_current_constraints"
+            if feasibility.all_candidates_infeasible
+            else f"feasible ({feasibility.selected_version})"
+        )
         lines: list[str] = [
             f"# Prospective Experimental Protocol Report: {bundle.case_id}",
             "",
             "## Executive Summary & Prospective Scope",
-            f"- **Case ID**: `{bundle.case_id}` | **Status**: `{payload.get('status')}` | **Recommended Release**: `{feasibility.selected_version or 'none_feasible_repair_required'}`",
+            f"- **Case ID**: `{bundle.case_id}` | **Pipeline Status**: `{report_status}` | **Feasibility Verdict**: `{feas_label}` | **Recommended Release**: `{feasibility.selected_version or 'none_feasible_repair_required'}`",
             f"- **Research Objective** (`{bundle.objective_locator}`): {bundle.objective}",
             f"- **Prospective Cost & Schedule Headline**: `{ledger.to_dict().get('priced_total')} {ledger.currency}` vs budget limit `{ledger.to_dict().get('budget_limit')} {ledger.currency}` (margin `{ledger.to_dict().get('budget_margin')}`); duration `{sched.to_dict().get('total_duration_h')} h` vs window `{sched.to_dict().get('time_window_h')} h` (margin `{sched.to_dict().get('time_margin_h')} h`).",
             "- **Prospective Planning Boundary**: All pricing rates, booking windows, stock limits, and control acceptance thresholds derive strictly from organizer prospective planning contracts and scientific reference sources. This report does not claim completed wet-lab runs, live supplier quotes, or institutional EHS/ethics/booking approvals.",
@@ -1712,7 +1744,7 @@ class ContractCompiler:
                 f"- **Sample Coding**: {blind.get('sample_coding') or blind.get('allocation_concealment', 'Coded sample IDs decoded after automated readout export.')}",
                 f"- **Blinding & Audit**: {blind.get('analyst_blinding', 'Analyst blinded to arm identity with automated raw-file audit.')}",
                 f"- **Replicates & Runs**: `{rep_field}={pwr.get(rep_field)}`, `total_planned_runs={pwr.get('total_planned_runs')}`; technical repeats policy: {pwr.get('technical_repeats_policy') or pwr.get('technical_replicates_policy', 'Averaged per independent replicate')}.",
-                f"- **Power Calculation Inputs**: alpha=`{pwr_in.get('alpha_two_sided', 0.05)}`, target_power=`{pwr_in.get('target_power_1_minus_beta', 0.80)}`, expected_effect_size=`{pwr_in.get('expected_effect_size')}`, attrition_buffer_pct=`{pwr_in.get('attrition_buffer_pct')}` (`evidence_state={pwr_in.get('evidence_state', 'not_reported')}`; {pwr_in.get('action_required', 'Confirm with statistician.')}).",
+                f"- **Power Calculation Inputs**: alpha=`{pwr_in.get('alpha_two_sided') if pwr_in.get('alpha_two_sided') is not None else 'not_specified'}`, target_power=`{pwr_in.get('target_power_1_minus_beta') if pwr_in.get('target_power_1_minus_beta') is not None else 'not_specified'}`, expected_effect_size=`{pwr_in.get('expected_effect_size') if pwr_in.get('expected_effect_size') is not None else 'not_specified'}`, attrition_buffer_pct=`{pwr_in.get('attrition_buffer_pct') if pwr_in.get('attrition_buffer_pct') is not None else 'not_specified'}` (`evidence_state={pwr_in.get('evidence_state', 'not_reported')}`; {pwr_in.get('action_required', 'Confirm with statistician.')}).",
                 f"- **SAMPL Statistical Analysis Plan**: Assumption checks ({sap.get('assumption_checks', 'Shapiro-Wilk & Levene')}); mandatory five-tuple ({sap.get('reporting_quintuple', 'group n, Mean+/-SD or Median[IQR], test stat + df, exact two-sided p-value, standardized effect size + 95% CI, Holm/BH-FDR correction')}).",
                 "",
                 "## 3. Per-Version Candidate Plan Audit",

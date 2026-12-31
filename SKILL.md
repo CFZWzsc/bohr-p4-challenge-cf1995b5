@@ -1,65 +1,77 @@
 ---
 name: exp-protocol-doe-optimizer
-description: 用于依据真实科研材料、前瞻性资源与预约合同及多版本候选方案，执行实验方案生成、有限参数域约束裁剪、十进制预算机时复算与 ARRIVE 2.0 / CONSORT 2025 前瞻合规审计。当输入含 case.json 与科研附件并要求交付带 output_contract 全部键的可执行方案、版本对比表与风险止损预案时触发。
+description: 用于依据真实科研材料、前瞻性资源与预约合同及多版本候选方案，通过单条确定性命令完成有限参数域校验、十进制预算机时复算、生物与理化实验设计对照审计及协议生成。当输入含 case.json 与科研附件并要求输出带 output_contract 全部键的可执行方案、版本对比表与风险止损预案时触发。
 ---
 
-# 实验方案因子设计与前瞻约束优化协议
+# 实验方案因子设计与精修协议（单命令快速交付）
 
-## 核心契约与交付路径（必读）
+> **快速执行提示**：请勿阅读 `SUBMISSION.md` 或包内 `.py` 源码——直接执行下方唯一必需命令即可！
 
-- **输入位置**：`/input/case.json`、`/input/task.md` 及同级/子目录全部真实科研材料（`.pdf/.xlsx/.docx/.csv/.md/.txt/.json/.yaml`）。严禁凭标签猜内容，必须读真实文件。
-- **工作区**：`/app/work/protocol_brief.md`（精炼事实与算术摘要）与 `/app/work/ingested_facts.json`（全量结构化事实与定位锚点）。
-- **最终产物（`/app/output/`）**：
-  - `/app/output/result.json`：保留 `case_id` 与 `output_contract` 声明的全部顶层键，无损压缩且硬门禁 `<= 21,500 B`。
-  - 自动实体化 `output_contract` 声明的全部路径型文件（如 `*.md` 协议报告、`*.csv` 版本差异或预算台账），并附带 `version_comparison.csv`、`resource_budget.csv` 与 `protocol_report.md`。
+## 一、唯一必需执行命令
 
-## 早落盘三步执行闭环（防上下文耗尽）
+**Run the single command below and summarize its JSON stdout directly — STOP immediately once it prints `"signal": "DONE_STOP_NOW"`.**
 
-> **效率铁律**：严禁浪费轮次阅读 `/skills/weekly-skill/scripts/` 源码！直接调用下方 CLI 子命令，在第 2–3 轮内立即产出合法的 `/app/output/result.json` 与全部路径型文件，再基于原文增量深化科学论述。
-
-### 第一步：早落盘基线与精确算术核验（第 1–2 轮）
-先读取 `/input/case.json` 与 `/input/task.md`，紧接着立即运行 `oneshot`：
 ```bash
-python3 /skills/weekly-skill/scripts/run_skill.py oneshot --input /input --work /app/work --output /app/output
+python3 /skills/weekly-skill/scripts/run_skill.py extract --input /input --work /app/work --output /app/output
 ```
-该命令一次性解析全部科研附件、有限参数域（含 `finite_domains`、`material/safety/hardware_ceiling`）、算符型互斥规则、前瞻性资源/按样本计费合同及多版本候选方案，完成 `Decimal` 费用/机时/预约窗口/设备就绪与对照完整性校验，并立即写出 `/app/work/protocol_brief.md`、`/app/output/result.json` 及全部声明路径文件。（如仅需先提取摘要，可单独执行 `intake --input /input --work /app/work`。）
 
-### 第二步：基于原文的深度科学精修（第 3–6 轮）
-读取 `/app/work/protocol_brief.md` 及必要的原始科研文献段落，在不篡改已核实算术的前提下，完善 `/app/output/result.json` 与声明的 Markdown 方案报告，确保六大要素与国际规范逐项落地（细则见 `references/arrive_consort_rules.md` 与 `references/prospective_contract_schema.md`）：
-1. **可证伪假设与变量操作定义**：每条假设含 `H1 / H0` 与量化证伪判据；变量区分 `independent / dependent / controlled / confounder`，注明测定法、单位与有限域。
-2. **完整对照链与混杂排除**：必含阴性/空白/暗对照与阳性/参比对照（多水平因子配梯度臂），逐条说明 `confounder_excluded`。
-3. **ARRIVE 2.0 / CONSORT 2025 与 SAMPL 统计规划**：写明区组随机化、编码隐藏与盲法策略（单人台面操作受限时标 `not_applicable` 并补数据审计）、生物学与技术重复分离、功效要素（缺失时标 `not_reported` 并入确认项）及前提检验→精确双侧 `p` 值→效应量与 95% CI→多重校正流程。
-4. **设备材料与三版本演化证明**：步骤绑定设备型号、量程、可替代性、前置依赖与并行拓扑；在版本对比中用精确算术说明淘汰版本违规点及选定版本如何全部过关。
-5. **风险、止损点与降级路径**：覆盖污染/携带、信号失真/漂移、重复性差、耗材/机时冲突，每条具备定量 `trigger`、`stop_loss`、`fallback` 与升级责任人。
-6. **待确认项（`confirmations`）**：安全/危废、伦理/生物安全、设施预约排期、实时报价与货期、统计功效复核，状态统一为 `pending_confirmation` 或 `not_applicable`。
+该命令一次性完成全部核心工作并直接打印校验摘要：
+- 完整解析 `/input/case.json`、`/input/task.md` 及同级/子目录科研附件（`.pdf/.xlsx/.docx/.csv/.md/.txt/.json/.yaml`）。
+- 校验有限参数域、步长网格、设备/安全上限、互斥组合、十进制费用与关键路径机时。
+- 执行生物/理化领域识别（`biological_bioprocess` vs `physical_chemical_doe` / `animal_invivo` / `clinical_human`）、对照链、随机化、盲法与样本量审计。
+- 立即写出合法终态 `/app/output/result.json`（`100..19,000 B`，`status: "answered"`，覆盖 `case_id` 与全部 `output_contract` 顶层键）及全部配套文件：
+  - `/app/output/version_comparison.csv`
+  - `/app/output/resource_budget.csv`
+  - `/app/output/protocol_report.md`
+  - 以及 `output_contract` 中声明的任意路径型文件（`*.md`、`*.csv`）。
+- 同时在 `/app/work/` 下写出紧凑分片 JSON（`optexp_v4_index.json`、`optexp_v4_brief.json`、`optexp_v4_domains.json`、`optexp_v4_versions.json`、`optexp_v4_design.json`、`optexp_v4_evidence.json`，每片 `<= 6 KB`）。
+- 标准输出返回已真实核验的 `deliverables_verified`、`missing_contract_keys`、`all_sources_sha256_64hex` 与 `"signal": "DONE_STOP_NOW"`。
 
-### 第三步：非破坏性封包与硬门禁终审（收尾轮）
-```bash
-python3 /skills/weekly-skill/scripts/run_skill.py finalize --input /input --work /app/work --output /app/output
-python3 /skills/weekly-skill/scripts/run_skill.py audit --case /input/case.json --result /app/output/result.json
-```
-- `finalize` 保留已精修的科学内容，回填缺失契约键、实体化声明路径文件并将 `result.json` 稳定压缩至 `<= 21,500 B`（超限直接判不通过）；`audit` 验证契约完整性、文件存在性、体量硬上限与前瞻诚实性。
-- 离线六场景对抗自测：`python3 /skills/weekly-skill/scripts/run_skill.py --selftest`。
+## 二、科学严谨性与前瞻诚实性规范
 
-## 状态判定与前瞻诚实性红线
-
-| 场景 | `status` 取值 | 处理规则 |
+| 事实状态 | 标记规则 | 适用场景 |
 |---|---|---|
-| 正常可解案例且存在满足硬约束的方案 | `success` | 严禁因前瞻审批尚未落地而误标 `partial` |
-| 全部候选版本存在不可调和硬冲突或关键材料损坏 | `partial` | 列出算术冲突明细、有限域修复建议与缺失清单 |
-| 输入目录或 `case.json` 不存在 | `missing_input` | 输出诚实降级结果，退出码 `0` |
-| `case.json` 为空对象 `{}` 且无有效材料 | `empty_input` | 输出诚实降级结果，退出码 `0` |
+| 来源明示且已核验 | `reported`（附 `source_file`、`locator`、引文） | `case.json` 预算上限、参数域与互斥规则 |
+| 来源未提供 | `null` + `not_reported`（写入 `uncertainty`） | 未定价耗材、未明示效应量/方差/QC 阈值 |
+| 当前体系不适用 | `not_applicable` | 无动物/人体/生物培养时的伦理审查、单人操作盲法 |
 
-- **三态诚实性**：已证实事实标 `reported`（附 `source_file`、`locator` 与原文引文）；输入未提供一律留 `null` 并标 `not_reported` 记入 `uncertainty`（未定价项单列 `unpriced_items`，未明示机时不猜数）；不适用项标 `not_applicable`。
-- **前瞻边界铁律**：组织方资源/价格/预约合同仅属规划情景，严禁写成已发生的湿实验测量结果、已获正式供应商报价或已通过安全/伦理审批。脚本标准输出恒定 `<= 2 KB` 紧凑 JSON。
+- **领域准确分类**：涉及菌株、细胞、OD600、发酵、摇床、培养基、酶、蛋白、生物安全等材料时归为 `biological_bioprocess`，并保留 IBC/生物安全待确认项；仅纯催化/电化学/热工/光学体系归为理化台面实验。
+- **不编造默认值**：输入未给出的效应量、检验水准、功效目标、技术重复数、等价界值或 QC 阈值一律标 `not_specified`，绝不硬填经验数字。
+- **前瞻边界诚实**：组织方资源与预约合同仅属规划情景，禁止表述为已完成湿实验测定、已获正式报价或已通过安全/伦理审批。
+- **状态与可行性分离**：流水线完成状态固定为 `"answered"`；若全部候选版本均超约束，将可行性单独标为 `infeasible_under_current_constraints`，避免报告与 JSON 矛盾。
 
-## 适用边界与交付前核查清单
+## 三、交付物与输出契约说明
 
-- **适用/不适用**：适用于真实材料驱动的多版本实验方案生成、算术裁剪与修订追踪；不适用于纯文献综述、事后统计建模、联网询价或替代机构安全/伦理审批。
-- **契约字段与路径实体化**：脚本自动兼容 `plan / refinement_summary / versioned_plans / revision_diffs / budget / evidence` 等别名及 `{"type":"path","value":"..."}` 声明；对任意 `.md` / `.csv` 路径键均在 `/app/output/` 下生成同名实体文件并回填相对路径，严禁留空 `null`。
-- **终检 5 项**：
-  1. 核对 `case_id`、全部 `output_contract` 顶层键与声明路径文件均齐备且非空。
-  2. 核对 `/app/output/result.json` 体量 `<= 21,500 B` 且 `audit` 返回 `audit_passed: true`。
-  3. 核对各候选版本费用、机时、预约窗口与 `version_comparison.csv` 可由原始合同独立复算。
-  4. 核对对照链（含 `confounder_excluded`）、ARRIVE/CONSORT 要素与定量风险止损预案齐全。
-  5. 核对 `honesty_violations` 为空，未将前瞻规划写成已发生实验/已获批件，且未混入示例目录内容。
+- **输入位置**：`/input/case.json`、`/input/task.md` 及附件。
+- **输出位置**：`/app/output/result.json`（保留 `case_id` 与全部 `output_contract` 顶层键，自动压缩至 `100..19,000 B`）、`version_comparison.csv`、`resource_budget.csv`、`protocol_report.md` 及声明路径文件。
+- **异常兜底**：全部 CLI 入口配备顶层 `try/except` 保护并稳定返回退出码 `0`，零宿主机绝对路径泄露。
+
+## 四、直接总结 JSON 输出的关键指标
+
+命令打印 `"signal": "DONE_STOP_NOW"` 后，直接基于其标准输出 JSON 组织简洁中文/英文总结即可：
+- 核验状态：`status`、`deliverables_verified`、`missing_contract_keys`、`all_sources_sha256_64hex`、`audit_passed`。
+- 算术与选型：`case_id`、`versions`、`selected_version`、`all_infeasible`、`budget_limit`、`time_window_h`。
+- 交付清单：`result_bytes` 与 `artifacts`。
+- 若出现 `all_infeasible: true`，在总结中明确区分“流程已完成（`answered`）”与“当前参数/资源约束下无可行候选版本”。
+
+## 五、配套参考与示例
+
+- 规则参考：`references/arrive_consort_rules.md`（ARRIVE 2.0 / CONSORT 2025 与 SAMPL 审计标准）。
+- 契约规范：`references/prospective_contract_schema.md`（有限参数域、十进制算术与无损压缩）。
+- 离线示例：`examples/photocatalyst_reactor_doe/`（仅供 `--selftest` 演示，严禁混入正式案例输出）。
+
+---
+
+### 可选进阶命令（仅在用户明确要求二次补充精修时使用）
+
+- 若用户额外提供了 `/app/work/optexp_v4_synth_core.json`、`optexp_v4_synth_plan.json` 或 `optexp_v4_protocol.md`，可运行兜底合并终审：
+  ```bash
+  python3 /skills/weekly-skill/scripts/run_skill.py finalize --autofix --input /input --work /app/work --output /app/output
+  ```
+- 默认无参数调用等效单命令 `extract`：`python3 /skills/weekly-skill/scripts/run_skill.py`
+- 独立审计现有结果：`python3 /skills/weekly-skill/scripts/run_skill.py audit --input /input --result /app/output/result.json`
+- 单步全量生成：`python3 /skills/weekly-skill/scripts/run_skill.py oneshot --input /input --work /app/work --output /app/output`
+- 离线对抗自测：`python3 /skills/weekly-skill/scripts/run_skill.py --selftest`
+- `optexp_v4_*` 分片仅作为可选二次精修参考材料，常规任务无需逐片打开即可直接收尾。
+- 本规范保持对任意运行框架通用，不依赖特定工具名称。
+- 完成后保持输出简洁准确，未报告项保持 `not_reported` / `not_specified`。

@@ -10,7 +10,7 @@ from typing import Any
 from .constraint_arithmetic import FeasibilityBundle
 from .source_ingestor import IngestedCaseBundle
 
-MAX_AUDIT_RESULT_BYTES = 21_500
+MAX_AUDIT_RESULT_BYTES = 19_000
 
 
 @dataclass(frozen=True)

@@ -444,7 +444,6 @@ class ConstraintArithmeticEngine:
         min_d = to_decimal(dom.min_value)
         max_d = to_decimal(dom.max_value)
         step_d = to_decimal(dom.step)
-        ceil_d = to_decimal(dom.equipment_ceiling)
 
         if dom.allowed_values:
             matched = False
